@@ -12,7 +12,9 @@
     "db:generate": "prisma generate",
     "db:reset": "tsx scripts/db-reset.ts",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

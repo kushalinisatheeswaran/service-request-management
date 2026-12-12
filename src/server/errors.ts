@@ -10,6 +10,7 @@ export type ErrorCode =
   | "RESOLUTION_NOTES_REQUIRED"
   | "CUSTOMER_INACTIVE"
   | "CUSTOMER_HAS_HISTORY"
+  | "CUSTOMER_DELETION_NOT_SUPPORTED"
   | "IDEMPOTENCY_KEY_REUSED"
   | "TECHNICIAN_NOT_ELIGIBLE"
   | "INTERNAL_ERROR";
@@ -72,7 +73,8 @@ export function conflictError(
     | "DUPLICATE_WARNING"
     | "INVALID_TRANSITION"
     | "VERSION_CONFLICT"
-    | "CUSTOMER_HAS_HISTORY",
+    | "CUSTOMER_HAS_HISTORY"
+    | "CUSTOMER_DELETION_NOT_SUPPORTED",
   message: string,
   details: unknown = null,
 ): AppError {
