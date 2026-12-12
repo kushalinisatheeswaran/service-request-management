@@ -17,11 +17,7 @@ export function createPrismaClient(connectionString?: string): PrismaClient {
 
 export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
-    const client = createPrismaClient();
-    if (process.env.NODE_ENV !== "production") {
-      globalForPrisma.prisma = client;
-    }
-    return client;
+    globalForPrisma.prisma = createPrismaClient();
   }
   return globalForPrisma.prisma;
 }
