@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  INTAKE
+  COORDINATOR
+  TECHNICIAN
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RequestPriority {
+  URGENT
+  NORMAL
+  LOW
+}
+
+enum RequestStatus {
+  NEW
+  TRIAGED
+  ASSIGNED
+  RESOLVED
+  CLOSED
+}
+
+enum RequestEventType {
+  CREATED
+  EDITED
+  TRIAGED
+  ASSIGNED
+  REASSIGNED
+  PROGRESS_NOTE
+  RESOLVED
+  CLOSED
+}
+
+model User {
+  id           String  @id @default(uuid())
+  name         String
+  email        String  @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean @default(true)
+
+  createdRequests  Request[]      @relation("CreatedRequests")
+  assignedRequests Request[]      @relation("AssignedRequests")
+  requestEvents    RequestEvent[] @relation("ActorEvents")
+}
+
+model Customer {
+  id              String         @id @default(uuid())
+  reference       String         @unique
+  name            String
+  email           String
+  emailNormalized String
+  phone           String
+  phoneNormalized String
+  status          CustomerStatus @default(ACTIVE)
+  createdAt       DateTime       @db.Timestamptz(3)
+
+  locations ServiceLocation[]
+  requests  Request[]
+
+  @@index([emailNormalized])
+  @@index([phoneNormalized])
+}
+
+model ServiceLocation {
+  id         String @id @default(uuid())
+  customerId String
+  label      String
+  address    String
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contacts Contact[]
+  requests Request[]
+
+  @@unique([id, customerId])
+  @@index([customerId])
+}
+
+model Contact {
+  id              String  @id @default(uuid())
+  locationId      String
+  name            String
+  email           String?
+  emailNormalized String?
+  phone           String?
+  phoneNormalized String?
+
+  location ServiceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId])
+  @@index([emailNormalized])
+  @@index([phoneNormalized])
+}
+
+model Request {
+  id              String          @id @default(uuid())
+  reference       String          @unique
+  clientRequestId String
+  createdById     String
+  customerId      String
+  locationId      String
+  category        String
+  title           String
+  description     String
+  priority        RequestPriority
+  status          RequestStatus   @default(NEW)
+  assignedStaffId String?
+  createdAt       DateTime        @db.Timestamptz(3)
+  dueAt           DateTime        @db.Timestamptz(3)
+  triagedAt       DateTime?       @db.Timestamptz(3)
+  assignedAt      DateTime?       @db.Timestamptz(3)
+  resolvedAt      DateTime?       @db.Timestamptz(3)
+  closedAt        DateTime?       @db.Timestamptz(3)
+  resolutionNotes String?
+  version         Int             @default(1)
+
+  createdBy     User            @relation("CreatedRequests", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedStaff User?           @relation("AssignedRequests", fields: [assignedStaffId], references: [id], onDelete: Restrict)
+  customer      Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  location      ServiceLocation @relation(fields: [locationId, customerId], references: [id, customerId], onDelete: Restrict)
+  events        RequestEvent[]
+
+  @@unique([createdById, clientRequestId])
+  @@index([status, dueAt])
+  @@index([assignedStaffId, status])
+  @@index([customerId])
+}
+
+model RequestEvent {
+  id         Int              @id @default(autoincrement())
+  requestId  String
+  actorId    String
+  type       RequestEventType
+  fromStatus RequestStatus?
+  toStatus   RequestStatus?
+  oldValue   Json?
+  newValue   Json?
+  note       String?
+  createdAt  DateTime         @db.Timestamptz(3)
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  actor   User    @relation("ActorEvents", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, id])
+}
+
+model AppSetting {
+  key   String @id
+  value String
+}
