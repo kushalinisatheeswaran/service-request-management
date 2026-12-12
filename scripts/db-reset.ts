@@ -1,13 +1,14 @@
-import "dotenv/config";
-import { assertDestructiveDbAllowed } from "../src/server/destructive-guard";
 import { createPrismaClient } from "../src/server/db";
+import { guardDevResetEnvironment } from "../src/server/seed-guard";
+import { seedStageA } from "../src/server/seed-stage-a";
 
 async function main() {
-  assertDestructiveDbAllowed("db:reset");
+  const verified = guardDevResetEnvironment(process.argv.slice(2));
+  const prisma = createPrismaClient(verified.databaseUrl);
 
-  const prisma = createPrismaClient();
   try {
     await prisma.$transaction(async (tx) => {
+      // Truncate only application tables; _prisma_migrations is intentionally preserved.
       await tx.$executeRawUnsafe(`
         TRUNCATE TABLE
           "RequestEvent",
@@ -25,9 +26,21 @@ async function main() {
       await tx.$executeRawUnsafe(
         `ALTER SEQUENCE IF EXISTS request_reference_seq RESTART WITH 1;`,
       );
+      await tx.$executeRawUnsafe(
+        `ALTER SEQUENCE IF EXISTS "RequestEvent_id_seq" RESTART WITH 1;`,
+      );
     });
 
-    console.log("Database reset completed (tables truncated and sequences restarted).");
+    const summary = await seedStageA(prisma, {
+      defaultPhoneRegion: verified.defaultPhoneRegion,
+    });
+
+    console.log(
+      `Development database reset and Stage A seed completed (target hash ${verified.targetEndpointHash}): ` +
+        `users=${summary.usersCreated}, customers=${summary.customersCreated}, ` +
+        `locations=${summary.locationsCreated}, contacts=${summary.contactsCreated}, ` +
+        `demo_clock=frozen@${summary.demoClockFrozenAt}.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

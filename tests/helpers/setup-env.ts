@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 
-const PRESERVED_CALLER_FLAGS = new Set(["DB_ENV", "ALLOW_DESTRUCTIVE_DB"]);
+const PRESERVED_CALLER_FLAGS = new Set(["ALLOW_DESTRUCTIVE_DB"]);
 
 const testEnvPath = path.resolve(process.cwd(), ".env.test");
 if (!fs.existsSync(testEnvPath)) {
@@ -30,3 +30,7 @@ for (const [key, value] of Object.entries(testVars)) {
   }
   process.env[key] = value;
 }
+
+// Integration tests target .env.test exclusively; establish DB_ENV="test" when .env.test omits it
+// so .env's DB_ENV="development" never blocks or leaks into the integration project.
+process.env.DB_ENV = testVars.DB_ENV?.trim() || "test";

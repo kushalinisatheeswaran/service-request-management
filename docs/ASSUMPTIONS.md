@@ -3,7 +3,7 @@
 This document records explicit implementation assumptions made where the assessment brief leaves room for interpretation.
 
 ## 1. API Route Prefix (`/api`)
-- All backend endpoints are mounted under the `/api` prefix in Next.js App Router (e.g., `/api/auth/login`, `/api/customers`, `/api/requests`, `/api/users`, `/api/demo/clock`).
+- All backend endpoints are mounted under the `/api` prefix in Next.js App Router (e.g., `/api/auth/login`, `/api/customers`, `/api/requests`, `/api/users`, `/api/demo/clock`), whereas the brief lists those endpoint paths without the `/api` prefix (same paths otherwise).
 - This cleanly separates JSON API route handlers from frontend page routes (`/login`, `/customers`, `/requests`, etc.) while preserving a 1:1 path mapping to the brief.
 
 ## 2. Environment Variables & Database Fallback
