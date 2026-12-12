@@ -513,3 +513,331 @@ Internal normalized columns (`emailNormalized`, `phoneNormalized`) are persisted
   }
 }
 ```
+
+---
+
+## Service Requests
+
+All request endpoints validate inputs strictly and return whitelist DTOs without internal columns (`createdById`, `customerId`, `locationId`, `assignedStaffId`, `actorId`, `requestId`).
+
+### `POST /api/requests`
+**Roles**: `INTAKE` only (`COORDINATOR`, `TECHNICIAN` -> `403 FORBIDDEN`)
+
+**Categories**: `PLUMBING`, `ELECTRICAL`, `HVAC`, `NETWORK`, `INSTALLATION`, `GENERAL`
+**Priorities**: `URGENT` (4h), `NORMAL` (24h), `LOW` (72h)
+
+**Request**
+```json
+{
+  "clientRequestId": "req-doc-d740a6bb",
+  "customerId": "c9a417f0-dfd2-4fa0-84db-8a3f01c4448f",
+  "locationId": "03f906fe-6206-4d80-a737-5350f7477408",
+  "category": "HVAC",
+  "title": "Chiller unit temperature spike",
+  "description": "Cold room B exceeding -12C threshold.",
+  "priority": "NORMAL"
+}
+```
+
+**Success (`201 Created`)**
+```json
+{
+  "request": {
+    "id": "d1fc6d26-d913-4b68-add2-7ecfe03776b0",
+    "reference": "REQ-000071",
+    "clientRequestId": "req-doc-d740a6bb",
+    "category": "HVAC",
+    "title": "Chiller unit temperature spike",
+    "description": "Cold room B exceeding -12C threshold.",
+    "priority": "NORMAL",
+    "status": "NEW",
+    "version": 1,
+    "createdAt": "2026-12-12T15:20:39.020Z",
+    "dueAt": "2026-12-13T15:20:39.020Z",
+    "triagedAt": null,
+    "assignedAt": null,
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "c9a417f0-dfd2-4fa0-84db-8a3f01c4448f",
+      "reference": "CUST-000393",
+      "name": "Lanka Cold Storage Ltd"
+    },
+    "location": {
+      "id": "03f906fe-6206-4d80-a737-5350f7477408",
+      "label": "Colombo Cold Room",
+      "address": "42 Marine Drive, Colombo 03"
+    },
+    "assignedStaff": null,
+    "events": [
+      {
+        "id": 32,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T15:20:39.020Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Idempotent Replay (`200 OK`, Header `Idempotent-Replayed: true`)** — same `clientRequestId` and same payload by the same creator
+```json
+{
+  "request": {
+    "id": "d1fc6d26-d913-4b68-add2-7ecfe03776b0",
+    "reference": "REQ-000071",
+    "clientRequestId": "req-doc-d740a6bb",
+    "category": "HVAC",
+    "title": "Chiller unit temperature spike",
+    "description": "Cold room B exceeding -12C threshold.",
+    "priority": "NORMAL",
+    "status": "NEW",
+    "version": 1,
+    "createdAt": "2026-12-12T15:20:39.020Z",
+    "dueAt": "2026-12-13T15:20:39.020Z",
+    "triagedAt": null,
+    "assignedAt": null,
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "c9a417f0-dfd2-4fa0-84db-8a3f01c4448f",
+      "reference": "CUST-000393",
+      "name": "Lanka Cold Storage Ltd"
+    },
+    "location": {
+      "id": "03f906fe-6206-4d80-a737-5350f7477408",
+      "label": "Colombo Cold Room",
+      "address": "42 Marine Drive, Colombo 03"
+    },
+    "assignedStaff": null,
+    "events": [
+      {
+        "id": 32,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T15:20:39.020Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Error (`422 IDEMPOTENCY_KEY_REUSED`)** — same `clientRequestId` with a different payload
+```json
+{
+  "error": {
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "message": "clientRequestId has already been used with a different request payload.",
+    "details": null
+  }
+}
+```
+
+**Error (`422 LOCATION_CUSTOMER_MISMATCH`)** — `locationId` belongs to another customer
+```json
+{
+  "error": {
+    "code": "LOCATION_CUSTOMER_MISMATCH",
+    "message": "Service location does not belong to the specified customer.",
+    "details": null
+  }
+}
+```
+
+---
+
+### `GET /api/requests/[id]`
+**Roles**: `INTAKE`, `COORDINATOR`, and `TECHNICIAN` (when `assignedStaffId === user.id`; unassigned or assigned to another technician returns `404 NOT_FOUND`)
+
+**Success (`200 OK`)**
+```json
+{
+  "request": {
+    "id": "d1fc6d26-d913-4b68-add2-7ecfe03776b0",
+    "reference": "REQ-000071",
+    "clientRequestId": "req-doc-d740a6bb",
+    "category": "HVAC",
+    "title": "Chiller unit temperature spike",
+    "description": "Cold room B exceeding -12C threshold.",
+    "priority": "URGENT",
+    "status": "NEW",
+    "version": 2,
+    "createdAt": "2026-12-12T15:20:39.020Z",
+    "dueAt": "2026-12-12T19:20:39.020Z",
+    "triagedAt": null,
+    "assignedAt": null,
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "c9a417f0-dfd2-4fa0-84db-8a3f01c4448f",
+      "reference": "CUST-000393",
+      "name": "Lanka Cold Storage Ltd"
+    },
+    "location": {
+      "id": "03f906fe-6206-4d80-a737-5350f7477408",
+      "label": "Colombo Cold Room",
+      "address": "42 Marine Drive, Colombo 03"
+    },
+    "assignedStaff": null,
+    "events": [
+      {
+        "id": 32,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T15:20:39.020Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      },
+      {
+        "id": 33,
+        "type": "EDITED",
+        "fromStatus": null,
+        "toStatus": null,
+        "oldValue": {
+          "dueAt": "2026-12-13T15:20:39.020Z",
+          "priority": "NORMAL"
+        },
+        "newValue": {
+          "dueAt": "2026-12-12T19:20:39.020Z",
+          "priority": "URGENT"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T15:20:40.987Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      }
+    ]
+  }
+}
+```
+
+---
+
+### `PATCH /api/requests/[id]`
+**Roles**: `INTAKE` only (allowed only when `status` is `NEW` or `TRIAGED`; `409 REQUEST_NOT_EDITABLE` otherwise)
+
+**Request** — priority change recalculates `dueAt` from original `createdAt`
+```json
+{
+  "priority": "URGENT",
+  "expectedVersion": 1
+}
+```
+
+**Success (`200 OK`)**
+```json
+{
+  "request": {
+    "id": "d1fc6d26-d913-4b68-add2-7ecfe03776b0",
+    "reference": "REQ-000071",
+    "clientRequestId": "req-doc-d740a6bb",
+    "category": "HVAC",
+    "title": "Chiller unit temperature spike",
+    "description": "Cold room B exceeding -12C threshold.",
+    "priority": "URGENT",
+    "status": "NEW",
+    "version": 2,
+    "createdAt": "2026-12-12T15:20:39.020Z",
+    "dueAt": "2026-12-12T19:20:39.020Z",
+    "triagedAt": null,
+    "assignedAt": null,
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "c9a417f0-dfd2-4fa0-84db-8a3f01c4448f",
+      "reference": "CUST-000393",
+      "name": "Lanka Cold Storage Ltd"
+    },
+    "location": {
+      "id": "03f906fe-6206-4d80-a737-5350f7477408",
+      "label": "Colombo Cold Room",
+      "address": "42 Marine Drive, Colombo 03"
+    },
+    "assignedStaff": null,
+    "events": [
+      {
+        "id": 32,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T15:20:39.020Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      },
+      {
+        "id": 33,
+        "type": "EDITED",
+        "fromStatus": null,
+        "toStatus": null,
+        "oldValue": {
+          "dueAt": "2026-12-13T15:20:39.020Z",
+          "priority": "NORMAL"
+        },
+        "newValue": {
+          "dueAt": "2026-12-12T19:20:39.020Z",
+          "priority": "URGENT"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T15:20:40.987Z",
+        "actor": {
+          "id": "39cfde17-eecc-4185-84eb-1bc40a0e455d",
+          "name": "Nimali Perera"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Error (`409 VERSION_CONFLICT`)** — stale `expectedVersion`
+```json
+{
+  "error": {
+    "code": "VERSION_CONFLICT",
+    "message": "Service request version does not match expectedVersion.",
+    "details": null
+  }
+}
+```
