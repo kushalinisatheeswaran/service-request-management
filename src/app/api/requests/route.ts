@@ -4,8 +4,28 @@ import { getPrisma } from "@/server/db";
 import {
   createRequest,
   createRequestSchema,
+  listRequests,
+  listRequestsQuerySchema,
 } from "@/server/services/request.service";
-import { parseJsonBody } from "@/server/validation";
+import { parseJsonBody, parseSearchParams } from "@/server/validation";
+
+export const GET = withAuth(
+  async (request, { user }) => {
+    const query = parseSearchParams(
+      new URL(request.url),
+      listRequestsQuerySchema,
+    );
+    const db = getPrisma();
+    const result = await listRequests(
+      db,
+      createAppClock(db),
+      { id: user.id, role: user.role },
+      query,
+    );
+    return Response.json(result, { status: 200 });
+  },
+  { roles: ["INTAKE", "COORDINATOR", "TECHNICIAN"] },
+);
 
 export const POST = withAuth(
   async (request, { user }) => {

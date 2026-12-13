@@ -8,6 +8,10 @@ import type {
   Role,
 } from "@/generated/prisma/client";
 import type { Clock } from "@/server/clock";
+import {
+  assertLifecycleActorAuthorized,
+  evaluateLifecycleTransition,
+} from "@/server/domain/lifecycle";
 import { REQUEST_CATEGORIES } from "@/server/domain/request-categories";
 import {
   calculateDueAt,
@@ -613,4 +617,554 @@ export async function updateRequest(
 
     return toRequestDto(updated, now);
   }, TX_OPTIONS);
+}
+
+export const MAX_PROGRESS_NOTE_LENGTH = 2000;
+
+export const transitionRequestSchema = z
+  .object({
+    status: z.enum(["NEW", "TRIAGED", "ASSIGNED", "RESOLVED", "CLOSED"]),
+    assignedStaffId: z.string().trim().max(100).optional(),
+    resolutionNotes: z.string().max(4000).optional(),
+    expectedVersion: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+export const addProgressNoteSchema = z
+  .object({
+    note: z
+      .string()
+      .trim()
+      .min(1, "Progress note is required.")
+      .max(
+        MAX_PROGRESS_NOTE_LENGTH,
+        `Progress note must be at most ${MAX_PROGRESS_NOTE_LENGTH} characters.`,
+      ),
+    expectedVersion: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+/**
+ * Transitions a service request through its lifecycle within a single transaction,
+ * enforcing role/visibility rules, optimistic concurrency, assignee eligibility,
+ * and a single injected Clock read shared by the request timestamp and event.
+ */
+export async function transitionRequestStatus(
+  db: PrismaClient,
+  clock: Clock,
+  requestId: string,
+  actor: { id: string; role: Role },
+  input: z.infer<typeof transitionRequestSchema>,
+): Promise<RequestDto> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.request.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        status: true,
+        version: true,
+        assignedStaffId: true,
+        resolutionNotes: true,
+        assignedStaff: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw notFoundError("Service request not found.");
+    }
+
+    assertLifecycleActorAuthorized(
+      actor.role,
+      actor.id,
+      existing.assignedStaffId,
+      input.status,
+    );
+
+    if (
+      input.expectedVersion !== undefined &&
+      existing.version !== input.expectedVersion
+    ) {
+      throw conflictError(
+        "VERSION_CONFLICT",
+        "Service request version does not match expectedVersion.",
+      );
+    }
+
+    const decision = evaluateLifecycleTransition({
+      actorRole: actor.role,
+      actorId: actor.id,
+      currentStatus: existing.status,
+      currentAssignedStaffId: existing.assignedStaffId,
+      storedResolutionNotes: existing.resolutionNotes,
+      targetStatus: input.status,
+      assignedStaffId: input.assignedStaffId,
+      resolutionNotes: input.resolutionNotes,
+    });
+
+    let targetAssignee: { id: string; name: string } | null = null;
+    if (decision.toStatus === "ASSIGNED" && decision.nextAssignedStaffId) {
+      const candidate = await tx.user.findUnique({
+        where: { id: decision.nextAssignedStaffId },
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      if (!candidate || !candidate.isActive || candidate.role !== "TECHNICIAN") {
+        throw unprocessableError(
+          "TECHNICIAN_NOT_ELIGIBLE",
+          "Assigned staff member must be an active technician.",
+        );
+      }
+
+      targetAssignee = { id: candidate.id, name: candidate.name };
+    }
+
+    const now = await clock.now();
+
+    const updateData: Prisma.RequestUncheckedUpdateManyInput = {
+      status: decision.toStatus,
+      version: { increment: 1 },
+      [decision.timestampField]: now,
+      ...(decision.toStatus === "ASSIGNED"
+        ? { assignedStaffId: decision.nextAssignedStaffId }
+        : {}),
+      ...(decision.toStatus === "RESOLVED"
+        ? { resolutionNotes: decision.resolutionNotes }
+        : {}),
+    };
+
+    const updateResult = await tx.request.updateMany({
+      where: {
+        id: requestId,
+        version: existing.version,
+        status: existing.status,
+        assignedStaffId: existing.assignedStaffId,
+      },
+      data: updateData,
+    });
+
+    if (updateResult.count === 0) {
+      throw conflictError(
+        "VERSION_CONFLICT",
+        "Service request was modified concurrently.",
+      );
+    }
+
+    let oldValue: Prisma.InputJsonValue | undefined;
+    let newValue: Prisma.InputJsonValue | undefined;
+    let note: string | undefined;
+
+    if (decision.toStatus === "ASSIGNED" && targetAssignee) {
+      oldValue = existing.assignedStaffId
+        ? {
+            assignedStaffId: existing.assignedStaffId,
+            assignedStaffName: existing.assignedStaff?.name ?? null,
+          }
+        : { assignedStaffId: null };
+      newValue = {
+        assignedStaffId: targetAssignee.id,
+        assignedStaffName: targetAssignee.name,
+      };
+    } else if (decision.toStatus === "RESOLVED") {
+      note = decision.resolutionNotes;
+    }
+
+    await tx.requestEvent.create({
+      data: {
+        requestId,
+        actorId: actor.id,
+        type: decision.eventType,
+        fromStatus: decision.fromStatus,
+        toStatus: decision.toStatus,
+        oldValue,
+        newValue,
+        note,
+        createdAt: now,
+      },
+    });
+
+    const updated = await tx.request.findUniqueOrThrow({
+      where: { id: requestId },
+      include: REQUEST_DETAIL_INCLUDE,
+    });
+
+    return toRequestDto(updated, now);
+  }, TX_OPTIONS);
+}
+
+/**
+ * Records a technician progress note on an ASSIGNED request within one transaction,
+ * atomically bumping version with status/assignee guards so it can never succeed after
+ * concurrent resolution or reassignment.
+ */
+export async function addProgressNote(
+  db: PrismaClient,
+  clock: Clock,
+  requestId: string,
+  actorId: string,
+  input: z.infer<typeof addProgressNoteSchema>,
+): Promise<RequestDto> {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.request.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        status: true,
+        version: true,
+        assignedStaffId: true,
+      },
+    });
+
+    if (!existing || existing.assignedStaffId !== actorId) {
+      throw notFoundError("Service request not found.");
+    }
+
+    if (
+      input.expectedVersion !== undefined &&
+      existing.version !== input.expectedVersion
+    ) {
+      throw conflictError(
+        "VERSION_CONFLICT",
+        "Service request version does not match expectedVersion.",
+      );
+    }
+
+    if (existing.status !== "ASSIGNED") {
+      throw conflictError(
+        "INVALID_TRANSITION",
+        `Progress notes can only be added while status is ASSIGNED (current: ${existing.status}).`,
+      );
+    }
+
+    const now = await clock.now();
+
+    const updateResult = await tx.request.updateMany({
+      where: {
+        id: requestId,
+        version: existing.version,
+        status: "ASSIGNED",
+        assignedStaffId: actorId,
+      },
+      data: {
+        version: { increment: 1 },
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw conflictError(
+        "VERSION_CONFLICT",
+        "Service request was modified concurrently.",
+      );
+    }
+
+    await tx.requestEvent.create({
+      data: {
+        requestId,
+        actorId,
+        type: "PROGRESS_NOTE",
+        fromStatus: "ASSIGNED",
+        toStatus: "ASSIGNED",
+        note: input.note,
+        createdAt: now,
+      },
+    });
+
+    const updated = await tx.request.findUniqueOrThrow({
+      where: { id: requestId },
+      include: REQUEST_DETAIL_INCLUDE,
+    });
+
+    return toRequestDto(updated, now);
+  }, TX_OPTIONS);
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const emptyStringToUndefined = (val: unknown) =>
+  typeof val === "string" && val.trim() === "" ? undefined : val;
+
+/**
+ * Escapes `\`, `%`, and `_` so PostgreSQL `ILIKE ('%' || $1 || '%')` generated by
+ * Prisma `contains` (insensitive) treats wildcards and escape characters literally.
+ */
+export function escapeLikeLiteral(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+export const listRequestsQuerySchema = z
+  .object({
+    q: z.preprocess(
+      emptyStringToUndefined,
+      z.string().trim().max(200).optional(),
+    ),
+    priority: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["URGENT", "NORMAL", "LOW"]).optional(),
+    ),
+    status: z.preprocess(
+      emptyStringToUndefined,
+      z.enum(["NEW", "TRIAGED", "ASSIGNED", "RESOLVED", "CLOSED"]).optional(),
+    ),
+    overdue: z.preprocess(
+      emptyStringToUndefined,
+      z
+        .enum(["true", "false"])
+        .transform((value) => value === "true")
+        .optional(),
+    ),
+    assignedStaffId: z.preprocess(
+      emptyStringToUndefined,
+      z
+        .string()
+        .trim()
+        .regex(UUID_REGEX, "assignedStaffId must be a valid UUID.")
+        .optional(),
+    ),
+    page: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce.number().int().min(1).max(10000).default(1),
+    ),
+    pageSize: z.preprocess(
+      emptyStringToUndefined,
+      z.coerce.number().int().min(1).max(50).default(20),
+    ),
+  })
+  .strict();
+
+export type StatusCounts = Record<RequestStatus, number>;
+
+export interface RequestQueueItemDto {
+  id: string;
+  reference: string;
+  title: string;
+  category: string;
+  priority: RequestPriority;
+  status: RequestStatus;
+  customer: {
+    id: string;
+    reference: string;
+    name: string;
+  };
+  location: {
+    id: string;
+    label: string;
+  };
+  assignedStaff: {
+    id: string;
+    name: string;
+  } | null;
+  createdAt: Date;
+  dueAt: Date;
+  resolvedAt: Date | null;
+  slaState: SlaState;
+  resolvedLate: boolean;
+  version: number;
+}
+
+export interface ListRequestsResult {
+  items: RequestQueueItemDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  statusCounts: StatusCounts;
+}
+
+const REQUEST_QUEUE_SELECT = {
+  id: true,
+  reference: true,
+  title: true,
+  category: true,
+  priority: true,
+  status: true,
+  createdAt: true,
+  dueAt: true,
+  resolvedAt: true,
+  version: true,
+  customer: {
+    select: {
+      id: true,
+      reference: true,
+      name: true,
+    },
+  },
+  location: {
+    select: {
+      id: true,
+      label: true,
+    },
+  },
+  assignedStaff: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+} satisfies Prisma.RequestSelect;
+
+type RequestQueueRow = Prisma.RequestGetPayload<{
+  select: typeof REQUEST_QUEUE_SELECT;
+}>;
+
+export function toRequestQueueItemDto(
+  row: RequestQueueRow,
+  now: Date,
+): RequestQueueItemDto {
+  return {
+    id: row.id,
+    reference: row.reference,
+    title: row.title,
+    category: row.category,
+    priority: row.priority,
+    status: row.status,
+    customer: {
+      id: row.customer.id,
+      reference: row.customer.reference,
+      name: row.customer.name,
+    },
+    location: {
+      id: row.location.id,
+      label: row.location.label,
+    },
+    assignedStaff: row.assignedStaff
+      ? {
+          id: row.assignedStaff.id,
+          name: row.assignedStaff.name,
+        }
+      : null,
+    createdAt: row.createdAt,
+    dueAt: row.dueAt,
+    resolvedAt: row.resolvedAt,
+    slaState: getSlaState(
+      {
+        status: row.status,
+        dueAt: row.dueAt,
+        resolvedAt: row.resolvedAt,
+      },
+      now,
+    ),
+    resolvedLate: isResolvedLate(row.resolvedAt, row.dueAt),
+    version: row.version,
+  };
+}
+
+/**
+ * Queries the filtered request queue with SQL overdue/search filtering before pagination,
+ * technician row-level scoping, deterministic sorting (dueAt ASC, id ASC), and a single
+ * injected Clock reading shared between SQL overdue filtering and item slaState computation.
+ */
+export async function listRequests(
+  db: PrismaClient,
+  clock: Clock,
+  actor: { id: string; role: Role },
+  query: z.infer<typeof listRequestsQuerySchema>,
+): Promise<ListRequestsResult> {
+  const now = await clock.now();
+
+  const baseConditions: Prisma.RequestWhereInput[] = [];
+
+  if (actor.role === "TECHNICIAN") {
+    baseConditions.push({ assignedStaffId: actor.id });
+  }
+
+  if (query.assignedStaffId !== undefined) {
+    baseConditions.push({ assignedStaffId: query.assignedStaffId });
+  }
+
+  if (query.priority !== undefined) {
+    baseConditions.push({ priority: query.priority });
+  }
+
+  if (query.overdue === true) {
+    baseConditions.push({
+      status: { notIn: ["RESOLVED", "CLOSED"] },
+      dueAt: { lt: now },
+    });
+  } else if (query.overdue === false) {
+    baseConditions.push({
+      OR: [
+        { status: { in: ["RESOLVED", "CLOSED"] } },
+        { dueAt: { gte: now } },
+      ],
+    });
+  }
+
+  if (query.q !== undefined) {
+    const escapedQ = escapeLikeLiteral(query.q);
+    baseConditions.push({
+      OR: [
+        { reference: { contains: escapedQ, mode: "insensitive" } },
+        { title: { contains: escapedQ, mode: "insensitive" } },
+        {
+          customer: {
+            is: { name: { contains: escapedQ, mode: "insensitive" } },
+          },
+        },
+        {
+          location: {
+            is: { label: { contains: escapedQ, mode: "insensitive" } },
+          },
+        },
+      ],
+    });
+  }
+
+  const baseWhere: Prisma.RequestWhereInput =
+    baseConditions.length > 0 ? { AND: baseConditions } : {};
+
+  const listWhere: Prisma.RequestWhereInput =
+    query.status !== undefined
+      ? { AND: [...baseConditions, { status: query.status }] }
+      : baseWhere;
+
+  const skip = (query.page - 1) * query.pageSize;
+
+  // Separate queries under READ COMMITTED mean counts and paginated items can
+  // momentarily differ if a concurrent write commits between statements.
+  const [total, rows, groupedCounts] = await Promise.all([
+    db.request.count({ where: listWhere }),
+    db.request.findMany({
+      where: listWhere,
+      orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+      skip,
+      take: query.pageSize,
+      select: REQUEST_QUEUE_SELECT,
+    }),
+    db.request.groupBy({
+      by: ["status"],
+      where: baseWhere,
+      _count: { _all: true },
+    }),
+  ]);
+
+  const statusCounts: StatusCounts = {
+    NEW: 0,
+    TRIAGED: 0,
+    ASSIGNED: 0,
+    RESOLVED: 0,
+    CLOSED: 0,
+  };
+
+  for (const entry of groupedCounts) {
+    statusCounts[entry.status] = entry._count._all;
+  }
+
+  return {
+    items: rows.map((row) => toRequestQueueItemDto(row, now)),
+    page: query.page,
+    pageSize: query.pageSize,
+    total,
+    totalPages: Math.ceil(total / query.pageSize),
+    statusCounts,
+  };
 }

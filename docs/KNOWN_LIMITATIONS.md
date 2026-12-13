@@ -9,3 +9,8 @@ This document tracks known architectural boundaries and intentional trade-offs i
 
 ## 2. Phone Normalization Default Region
 - Local phone numbers without an international dialing prefix (e.g., `0771234567`) are parsed using `DEFAULT_PHONE_REGION` (configured as `LK`). Callers submitting international numbers outside that region must include an explicit E.164 country prefix (e.g., `+1...`, `+44...`).
+
+## 3. Non-Atomic Queue List, Total & Status Counts Queries (`GET /api/requests`)
+- **Behavior**: `GET /api/requests` runs `count`, paginated `findMany`, and `groupBy` (`statusCounts`) queries separately under PostgreSQL default `READ COMMITTED` isolation without wrapping all three in a `REPEATABLE READ` transaction.
+- **Limitation**: If a request is created or transitioned concurrently between the `findMany`, `count`, and `groupBy` statements, `total`, the sum of `statusCounts` (when unfiltered by `status`), and the returned `items` slice can temporarily reflect adjacent snapshots.
+- **Mitigation**: When no concurrent writes occur, all three queries apply the same filter predicates and time boundary. The shared clock reading prevents the overdue boundary from drifting between queries; it does not make the three queries a single database snapshot.

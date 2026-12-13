@@ -745,6 +745,17 @@ All request endpoints validate inputs strictly and return whitelist DTOs without
 }
 ```
 
+**Error (`404 NOT_FOUND`)** — missing request ID or request not assigned to the calling technician
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Service request not found.",
+    "details": null
+  }
+}
+```
+
 ---
 
 ### `PATCH /api/requests/[id]`
@@ -838,6 +849,897 @@ All request endpoints validate inputs strictly and return whitelist DTOs without
     "code": "VERSION_CONFLICT",
     "message": "Service request version does not match expectedVersion.",
     "details": null
+  }
+}
+```
+
+### `PATCH /api/requests/[id]/status`
+Roles: `INTAKE`, `COORDINATOR`, `TECHNICIAN` (strictly sequential transitions enforced in `src/server/domain/lifecycle.ts`: `NEW -> TRIAGED -> ASSIGNED (reassignment -> ASSIGNED) -> RESOLVED -> CLOSED`; non-assignee `TECHNICIAN` receives `404 NOT_FOUND`).
+
+Body (`application/json`, `.strict()`): `{ "status": "TRIAGED" | "ASSIGNED" | "RESOLVED" | "CLOSED" | "NEW", "assignedStaffId"?: string, "resolutionNotes"?: string, "expectedVersion"?: number >= 1 }`.
+
+**Request** — `NEW -> TRIAGED` (`INTAKE`)
+```json
+{
+  "status": "TRIAGED",
+  "expectedVersion": 1
+}
+```
+
+**Response (`200 OK`)** — `NEW -> TRIAGED` by `INTAKE`
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "TRIAGED",
+    "version": 2,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": null,
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": null,
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Request** — `TRIAGED -> ASSIGNED` (`COORDINATOR`)
+```json
+{
+  "status": "ASSIGNED",
+  "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+  "expectedVersion": 2
+}
+```
+
+**Response (`200 OK`)** — `TRIAGED -> ASSIGNED` by `COORDINATOR`
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "ASSIGNED",
+    "version": 3,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": "2026-12-12T16:09:38.465Z",
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": {
+      "id": "4ba32ec4-c536-462b-9015-f06b98578d98",
+      "name": "Kasun Technician"
+    },
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 230,
+        "type": "ASSIGNED",
+        "fromStatus": "TRIAGED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": null
+        },
+        "newValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:38.465Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Request** — `ASSIGNED -> ASSIGNED` (`REASSIGNED`, `COORDINATOR`)
+```json
+{
+  "status": "ASSIGNED",
+  "assignedStaffId": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+  "expectedVersion": 3
+}
+```
+
+**Response (`200 OK`)** — `ASSIGNED -> ASSIGNED` (`REASSIGNED`) by `COORDINATOR`
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "ASSIGNED",
+    "version": 4,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": "2026-12-12T16:09:39.253Z",
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": {
+      "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+      "name": "Amal Technician"
+    },
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 230,
+        "type": "ASSIGNED",
+        "fromStatus": "TRIAGED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": null
+        },
+        "newValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:38.465Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 231,
+        "type": "REASSIGNED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "newValue": {
+          "assignedStaffId": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "assignedStaffName": "Amal Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:39.253Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Request** — `ASSIGNED -> RESOLVED` (assigned `TECHNICIAN`)
+```json
+{
+  "status": "RESOLVED",
+  "resolutionNotes": "Replaced burnt terminal lug and load-tested for 20 minutes.",
+  "expectedVersion": 5
+}
+```
+
+**Response (`200 OK`)** — `ASSIGNED -> RESOLVED` by assigned `TECHNICIAN`
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "RESOLVED",
+    "version": 6,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": "2026-12-12T16:09:39.253Z",
+    "resolvedAt": "2026-12-12T16:09:41.340Z",
+    "closedAt": null,
+    "resolutionNotes": "Replaced burnt terminal lug and load-tested for 20 minutes.",
+    "slaState": "COMPLETED",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": {
+      "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+      "name": "Amal Technician"
+    },
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 230,
+        "type": "ASSIGNED",
+        "fromStatus": "TRIAGED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": null
+        },
+        "newValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:38.465Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 231,
+        "type": "REASSIGNED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "newValue": {
+          "assignedStaffId": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "assignedStaffName": "Amal Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:39.253Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 232,
+        "type": "PROGRESS_NOTE",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": null,
+        "newValue": null,
+        "note": "Isolated feeder B; awaiting replacement lug.",
+        "createdAt": "2026-12-12T16:09:40.246Z",
+        "actor": {
+          "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "name": "Amal Technician"
+        }
+      },
+      {
+        "id": 233,
+        "type": "RESOLVED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "RESOLVED",
+        "oldValue": null,
+        "newValue": null,
+        "note": "Replaced burnt terminal lug and load-tested for 20 minutes.",
+        "createdAt": "2026-12-12T16:09:41.340Z",
+        "actor": {
+          "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "name": "Amal Technician"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Request** — `RESOLVED -> CLOSED` (`COORDINATOR`)
+```json
+{
+  "status": "CLOSED",
+  "expectedVersion": 6
+}
+```
+
+**Response (`200 OK`)** — `RESOLVED -> CLOSED` by `COORDINATOR`
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "CLOSED",
+    "version": 7,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": "2026-12-12T16:09:39.253Z",
+    "resolvedAt": "2026-12-12T16:09:41.340Z",
+    "closedAt": "2026-12-12T16:09:42.505Z",
+    "resolutionNotes": "Replaced burnt terminal lug and load-tested for 20 minutes.",
+    "slaState": "COMPLETED",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": {
+      "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+      "name": "Amal Technician"
+    },
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 230,
+        "type": "ASSIGNED",
+        "fromStatus": "TRIAGED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": null
+        },
+        "newValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:38.465Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 231,
+        "type": "REASSIGNED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "newValue": {
+          "assignedStaffId": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "assignedStaffName": "Amal Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:39.253Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 232,
+        "type": "PROGRESS_NOTE",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": null,
+        "newValue": null,
+        "note": "Isolated feeder B; awaiting replacement lug.",
+        "createdAt": "2026-12-12T16:09:40.246Z",
+        "actor": {
+          "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "name": "Amal Technician"
+        }
+      },
+      {
+        "id": 233,
+        "type": "RESOLVED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "RESOLVED",
+        "oldValue": null,
+        "newValue": null,
+        "note": "Replaced burnt terminal lug and load-tested for 20 minutes.",
+        "createdAt": "2026-12-12T16:09:41.340Z",
+        "actor": {
+          "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "name": "Amal Technician"
+        }
+      },
+      {
+        "id": 234,
+        "type": "CLOSED",
+        "fromStatus": "RESOLVED",
+        "toStatus": "CLOSED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:42.505Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      }
+    ]
+  }
+}
+```
+
+**Error (`409 INVALID_TRANSITION`)** — invalid transition (e.g., `NEW -> ASSIGNED`, `CLOSED -> CLOSED`, or closing an unresolved request)
+```json
+{
+  "error": {
+    "code": "INVALID_TRANSITION",
+    "message": "Cannot transition request from CLOSED to CLOSED.",
+    "details": null
+  }
+}
+```
+
+**Error (`422 RESOLUTION_NOTES_REQUIRED`)** — missing or blank `resolutionNotes` when resolving
+```json
+{
+  "error": {
+    "code": "RESOLUTION_NOTES_REQUIRED",
+    "message": "Non-blank resolutionNotes are required to resolve a request.",
+    "details": null
+  }
+}
+```
+
+**Error (`422 TECHNICIAN_NOT_ELIGIBLE`)** — assignee is inactive, missing, or not a `TECHNICIAN`
+```json
+{
+  "error": {
+    "code": "TECHNICIAN_NOT_ELIGIBLE",
+    "message": "Assigned staff member must be an active technician.",
+    "details": null
+  }
+}
+```
+
+### `POST /api/requests/[id]/progress-notes`
+Roles: Assigned `TECHNICIAN` only (`403 FORBIDDEN` for `INTAKE`/`COORDINATOR`, `404 NOT_FOUND` for non-assignee `TECHNICIAN`, `409 INVALID_TRANSITION` outside `ASSIGNED`).
+
+Body (`application/json`, `.strict()`): `{ "note": string (1–2000 trimmed chars), "expectedVersion"?: number >= 1 }`.
+
+**Request**
+```json
+{
+  "note": "Isolated feeder B; awaiting replacement lug.",
+  "expectedVersion": 4
+}
+```
+
+**Response (`201 Created`)**
+```json
+{
+  "request": {
+    "id": "de8d4938-facf-4ac2-9a2d-b888709f4054",
+    "reference": "REQ-000217",
+    "clientRequestId": "cap-125861e7-01",
+    "category": "ELECTRICAL",
+    "title": "Main breaker trips under load",
+    "description": "Feeder breaker trips at peak HVAC demand.",
+    "priority": "URGENT",
+    "status": "ASSIGNED",
+    "version": 5,
+    "createdAt": "2026-12-12T16:09:37.023Z",
+    "dueAt": "2026-12-12T20:09:37.023Z",
+    "triagedAt": "2026-12-12T16:09:37.701Z",
+    "assignedAt": "2026-12-12T16:09:39.253Z",
+    "resolvedAt": null,
+    "closedAt": null,
+    "resolutionNotes": null,
+    "slaState": "ON_TRACK",
+    "resolvedLate": false,
+    "customer": {
+      "id": "b447e3df-0b65-4ea7-b4f0-baab7204c5c8",
+      "reference": "CUST-000587",
+      "name": "Capture Customer 125861e7"
+    },
+    "location": {
+      "id": "b98f4c56-1712-4225-9e0f-1990afe8e030",
+      "label": "Main Substation",
+      "address": "100 Galle Rd, Colombo"
+    },
+    "assignedStaff": {
+      "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+      "name": "Amal Technician"
+    },
+    "events": [
+      {
+        "id": 228,
+        "type": "CREATED",
+        "fromStatus": null,
+        "toStatus": "NEW",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.023Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 229,
+        "type": "TRIAGED",
+        "fromStatus": "NEW",
+        "toStatus": "TRIAGED",
+        "oldValue": null,
+        "newValue": null,
+        "note": null,
+        "createdAt": "2026-12-12T16:09:37.701Z",
+        "actor": {
+          "id": "b51cf474-c16c-41d5-8755-a3e3c1a9c085",
+          "name": "Nadia Intake"
+        }
+      },
+      {
+        "id": 230,
+        "type": "ASSIGNED",
+        "fromStatus": "TRIAGED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": null
+        },
+        "newValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:38.465Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 231,
+        "type": "REASSIGNED",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": {
+          "assignedStaffId": "4ba32ec4-c536-462b-9015-f06b98578d98",
+          "assignedStaffName": "Kasun Technician"
+        },
+        "newValue": {
+          "assignedStaffId": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "assignedStaffName": "Amal Technician"
+        },
+        "note": null,
+        "createdAt": "2026-12-12T16:09:39.253Z",
+        "actor": {
+          "id": "9e42e04b-5e4a-492d-8338-89ac6deda90a",
+          "name": "Suresh Coordinator"
+        }
+      },
+      {
+        "id": 232,
+        "type": "PROGRESS_NOTE",
+        "fromStatus": "ASSIGNED",
+        "toStatus": "ASSIGNED",
+        "oldValue": null,
+        "newValue": null,
+        "note": "Isolated feeder B; awaiting replacement lug.",
+        "createdAt": "2026-12-12T16:09:40.246Z",
+        "actor": {
+          "id": "aa0ef093-1b59-4498-be6b-f29a8e709f3a",
+          "name": "Amal Technician"
+        }
+      }
+    ]
+  }
+}
+```
+
+---
+
+### `GET /api/requests`
+Roles: `INTAKE`, `COORDINATOR`, `TECHNICIAN` (`TECHNICIAN` queries are always scoped with `AND assignedStaffId = caller.id` across both `items` and `statusCounts`).
+
+Query parameters (`.strict()`, unknown keys return `422 VALIDATION_ERROR`):
+- `q` (optional trimmed string, max `200`; literal case-insensitive match on request `reference`, `title`, `customer.name`, `location.label`)
+- `priority` (`URGENT | NORMAL | LOW`)
+- `status` (`NEW | TRIAGED | ASSIGNED | RESOLVED | CLOSED`)
+- `overdue` (`true | false`; evaluated in SQL against the single `Clock.now()` timestamp before pagination)
+- `assignedStaffId` (UUID)
+- `page` (integer `>= 1`, default `1`)
+- `pageSize` (integer `1..50`, default `20`)
+
+**Success (`200 OK`)** — `GET /api/requests?q=Stage2QueueCheck%20ab96ac77&page=1&pageSize=20`
+```json
+{
+  "items": [
+    {
+      "id": "fd92437a-a327-452a-975d-0f02c5cbcde3",
+      "reference": "REQ-000278",
+      "title": "Stage2QueueCheck ab96ac77",
+      "category": "ELECTRICAL",
+      "priority": "URGENT",
+      "status": "CLOSED",
+      "customer": {
+        "id": "82a6b25e-82bb-4562-a4ed-fac7f9a80ba4",
+        "reference": "CUST-000747",
+        "name": "Capture Stage2 ab96ac77"
+      },
+      "location": {
+        "id": "8adcfe28-69cb-4c91-8653-60cf598c07df",
+        "label": "Main Substation"
+      },
+      "assignedStaff": {
+        "id": "0080efe7-4471-4618-b831-d23bb5853943",
+        "name": "Kasun Technician"
+      },
+      "createdAt": "2026-12-13T07:15:13.849Z",
+      "dueAt": "2026-12-13T11:15:13.849Z",
+      "resolvedAt": "2026-12-13T07:15:25.572Z",
+      "slaState": "COMPLETED",
+      "resolvedLate": false,
+      "version": 7
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1,
+  "totalPages": 1,
+  "statusCounts": {
+    "NEW": 0,
+    "TRIAGED": 0,
+    "ASSIGNED": 0,
+    "RESOLVED": 0,
+    "CLOSED": 1
+  }
+}
+```
+
+**Error (`422 VALIDATION_ERROR`)** — `GET /api/requests?pageSize=99`
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid query parameters.",
+    "details": {
+      "issues": [
+        {
+          "path": "pageSize",
+          "message": "Too big: expected number to be <=50",
+          "code": "too_big"
+        }
+      ]
+    }
+  }
+}
+```
+
+---
+
+## Users
+
+### `GET /api/users?role=TECHNICIAN`
+Roles: `COORDINATOR` only (`401 UNAUTHENTICATED`, `403 FORBIDDEN` for `INTAKE` and `TECHNICIAN`). Query parameter `role=TECHNICIAN` is required and strictly validated (`422 VALIDATION_ERROR` otherwise). Returns only active technicians ordered by `name ASC, id ASC`.
+
+**Success (`200 OK`)**
+```json
+{
+  "items": [
+    {
+      "id": "86615f6e-09dc-4819-9e2e-2e92ace138c2",
+      "name": "Amal Technician"
+    },
+    {
+      "id": "0080efe7-4471-4618-b831-d23bb5853943",
+      "name": "Kasun Technician"
+    }
+  ]
+}
+```
+
+**Error (`422 VALIDATION_ERROR`)** — `GET /api/users?role=COORDINATOR`
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid query parameters.",
+    "details": {
+      "issues": [
+        {
+          "path": "role",
+          "message": "role is required and must be TECHNICIAN.",
+          "code": "invalid_value"
+        }
+      ]
+    }
   }
 }
 ```
