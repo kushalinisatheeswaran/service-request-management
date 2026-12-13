@@ -175,10 +175,24 @@ export async function parseApiErrorResponse(
   return new ApiError(status, code, message, details);
 }
 
-export async function apiFetch<T>(
+export interface ApiResponseWithMeta<T> {
+  status: number;
+  headers: Headers;
+  data: T;
+}
+
+export function isIdempotentReplayed(headers: Headers): boolean {
+  return headers.get("idempotent-replayed")?.trim().toLowerCase() === "true";
+}
+
+export function isIdempotencyKeyReusedError(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "IDEMPOTENCY_KEY_REUSED";
+}
+
+async function executeApiRequest(
   path: string,
   options: ApiFetchOptions = {},
-): Promise<T> {
+): Promise<Response> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -208,5 +222,26 @@ export async function apiFetch<T>(
     throw apiError;
   }
 
+  return response;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: ApiFetchOptions = {},
+): Promise<T> {
+  const response = await executeApiRequest(path, options);
   return (await response.json()) as T;
+}
+
+export async function apiFetchWithMeta<T>(
+  path: string,
+  options: ApiFetchOptions = {},
+): Promise<ApiResponseWithMeta<T>> {
+  const response = await executeApiRequest(path, options);
+  const data = (await response.json()) as T;
+  return {
+    status: response.status,
+    headers: response.headers,
+    data,
+  };
 }

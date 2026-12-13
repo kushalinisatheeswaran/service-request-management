@@ -9,6 +9,8 @@ import {
 } from "@/lib/api-client";
 import {
   canAccessCustomers,
+  canAccessRequests,
+  canCreateRequest,
   canManageCustomers,
   getDefaultRouteForRole,
   getNavItemsForRole,
@@ -191,12 +193,22 @@ describe("Day 2 Phase 2 Frontend Helpers Unit Tests", () => {
       expect(canManageCustomers("COORDINATOR")).toBe(false);
       expect(canManageCustomers("TECHNICIAN")).toBe(false);
 
+      expect(canAccessRequests("INTAKE")).toBe(true);
+      expect(canAccessRequests("COORDINATOR")).toBe(true);
+      expect(canAccessRequests("TECHNICIAN")).toBe(false);
+
+      expect(canCreateRequest("INTAKE")).toBe(true);
+      expect(canCreateRequest("COORDINATOR")).toBe(false);
+      expect(canCreateRequest("TECHNICIAN")).toBe(false);
+
       expect(getNavItemsForRole("INTAKE").map((i) => i.href)).toEqual([
         "/customers",
-        "/customers/new",
+        "/requests",
+        "/requests/new",
       ]);
       expect(getNavItemsForRole("COORDINATOR").map((i) => i.href)).toEqual([
         "/customers",
+        "/requests",
       ]);
       expect(getNavItemsForRole("TECHNICIAN").map((i) => i.href)).toEqual([
         "/my-work",
@@ -215,8 +227,14 @@ describe("Day 2 Phase 2 Frontend Helpers Unit Tests", () => {
       expect(sanitizeReturnPath("/login")).toBeNull();
 
       expect(resolvePostLoginPath("INTAKE", "/customers/123")).toBe("/customers/123");
+      expect(resolvePostLoginPath("INTAKE", "/requests/new")).toBe("/requests/new");
+      expect(resolvePostLoginPath("INTAKE", "/my-work")).toBe("/customers");
       expect(resolvePostLoginPath("COORDINATOR", "/customers/new")).toBe("/customers");
+      expect(resolvePostLoginPath("COORDINATOR", "/requests")).toBe("/requests");
+      expect(resolvePostLoginPath("COORDINATOR", "/requests/new")).toBe("/customers");
       expect(resolvePostLoginPath("TECHNICIAN", "/customers")).toBe("/my-work");
+      expect(resolvePostLoginPath("TECHNICIAN", "/requests")).toBe("/my-work");
+      expect(resolvePostLoginPath("TECHNICIAN", "/my-work")).toBe("/my-work");
       expect(resolvePostLoginPath("INTAKE", "//attacker.example")).toBe("/customers");
     });
   });

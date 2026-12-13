@@ -23,17 +23,29 @@ export function canManageCustomers(role: UserRole | null | undefined): boolean {
   return role === "INTAKE";
 }
 
+export function canAccessRequests(role: UserRole | null | undefined): boolean {
+  return role === "INTAKE" || role === "COORDINATOR";
+}
+
+export function canCreateRequest(role: UserRole | null | undefined): boolean {
+  return role === "INTAKE";
+}
+
 export function getNavItemsForRole(role: UserRole): NavItem[] {
   if (role === "INTAKE") {
     return [
       { href: "/customers", label: "Customers" },
-      { href: "/customers/new", label: "New Customer" },
+      { href: "/requests", label: "Requests" },
+      { href: "/requests/new", label: "New request" },
     ];
   }
   if (role === "COORDINATOR") {
-    return [{ href: "/customers", label: "Customers" }];
+    return [
+      { href: "/customers", label: "Customers" },
+      { href: "/requests", label: "Requests" },
+    ];
   }
-  return [{ href: "/my-work", label: "My Work" }];
+  return [{ href: "/my-work", label: "My work" }];
 }
 
 export function sanitizeReturnPath(
@@ -61,6 +73,15 @@ export function resolvePostLoginPath(
     return getDefaultRouteForRole(role);
   }
   if (safePath === "/customers/new" && !canManageCustomers(role)) {
+    return getDefaultRouteForRole(role);
+  }
+  if (safePath === "/requests/new" && !canCreateRequest(role)) {
+    return getDefaultRouteForRole(role);
+  }
+  if (safePath.startsWith("/requests") && !canAccessRequests(role)) {
+    return getDefaultRouteForRole(role);
+  }
+  if (safePath.startsWith("/my-work") && role !== "TECHNICIAN") {
     return getDefaultRouteForRole(role);
   }
   return safePath;
