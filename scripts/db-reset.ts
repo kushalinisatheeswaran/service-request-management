@@ -1,6 +1,7 @@
 import { createPrismaClient } from "../src/server/db";
 import { guardDevResetEnvironment } from "../src/server/seed-guard";
 import { seedStageA } from "../src/server/seed-stage-a";
+import { seedStageB } from "../src/server/seed-stage-b";
 
 async function main() {
   const verified = guardDevResetEnvironment(process.argv.slice(2));
@@ -31,15 +32,20 @@ async function main() {
       );
     });
 
-    const summary = await seedStageA(prisma, {
+    const stageA = await seedStageA(prisma, {
       defaultPhoneRegion: verified.defaultPhoneRegion,
+    });
+    const stageB = await seedStageB(prisma, {
+      assertExpectedReferences: true,
     });
 
     console.log(
-      `Development database reset and Stage A seed completed (target hash ${verified.targetEndpointHash}): ` +
-        `users=${summary.usersCreated}, customers=${summary.customersCreated}, ` +
-        `locations=${summary.locationsCreated}, contacts=${summary.contactsCreated}, ` +
-        `demo_clock=frozen@${summary.demoClockFrozenAt}.`,
+      `Development database reset completed (target hash ${verified.targetEndpointHash}): ` +
+        `users=${stageA.usersCreated}, customers=${stageA.customersCreated}, ` +
+        `locations=${stageA.locationsCreated}, contacts=${stageA.contactsCreated}, ` +
+        `requests=${stageB.requestsCreated}, stepsApplied=${stageB.stepsApplied}, ` +
+        `replayVerified=${stageB.replayVerified} (${stageB.replayReference}), ` +
+        `demo_clock=frozen@${stageB.demoClockFrozenAt}.`,
     );
   } finally {
     await prisma.$disconnect();

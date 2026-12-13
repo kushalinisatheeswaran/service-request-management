@@ -1,4 +1,4 @@
-# Demo Environment & Seed Accounts (Stage A)
+# Demo Environment & Seed Data (Stages A & B)
 
 > [!WARNING]
 > **Development / Demo Only**
@@ -98,4 +98,24 @@ $env:ALLOW_DESTRUCTIVE_DB="true"; $env:DEMO_MODE="true"; npm run db:reset -- --c
   - Update `AppSetting` (`key = "demo_clock"`) to `{"mode":"realtime"}` (or delete that row, since `parseDemoClockSetting()` defaults to `{ mode: "realtime" }`), **or** set `DEMO_MODE="false"` in `.env` so `createAppClock(prisma)` uses `SystemClock`.
   - *(Note: The UI clock bar and `POST /api/demo/clock` endpoint for toggling realtime/frozen mode from the browser are scheduled for Day 5.)*
 - **Session security**: JWT issuance (`signSessionToken`), JWT verification (`verifySessionToken`), and cookie expiration (`Max-Age=28800`) in `src/server/auth.ts` always use real system time so freezing the demo clock never affects login sessions.
-- Request fixtures (`Request` and `RequestEvent`) are **not** included in Stage A and will be added in Stage B after Day 3–4 request services are built.
+
+---
+
+## 6. Stage B Seeded Requests (`T = 2026-01-15T12:00:00.000Z`)
+
+`prisma/seed.ts` and `scripts/db-reset.ts` execute `seedStageA` first and then `seedStageB` (`src/server/seed-stage-b.ts`) using production services (`createRequest`, `transitionRequestStatus`, `addProgressNote`) with explicit `FixedClock` instances, always restoring `demo_clock` to `frozen@2026-01-15T12:00:00.000Z` in a `finally` block before running final verification:
+
+| Ref (after `db:reset`) | Title | Priority | Status | SLA State at `T` | Key Demo Purpose |
+| --- | --- | --- | --- | --- | --- |
+| `REQ-000001` | `[SEED] Overdue urgent chiller panel trip` | `URGENT` | `ASSIGNED` (Tech 1) | `OVERDUE` (`T - 1 s`) | Open overdue request with `PROGRESS_NOTE` |
+| `REQ-000002` | `[SEED] Due-now normal HVAC airflow check` | `NORMAL` | `TRIAGED` | `DUE_NOW` (`T` exact) | `DUE_NOW` boundary + `Serendib` location 2 (`Biyagama Plant`) |
+| `REQ-000003` | `[SEED] On-track low plumbing valve inspect` | `LOW` | `ASSIGNED` (Tech 2) | `ON_TRACK` (`T + 1 s`) | `T + 1 s` boundary assigned to Technician 2 |
+| `REQ-000004` | `[SEED] Closed late urgent dock network outage` | `URGENT` | `CLOSED` | `COMPLETED` (`resolvedLate: true`) | Resolved past deadline and closed; never shown overdue |
+| `REQ-000005` | `[SEED] Resolved awaiting closure bay sensor install` | `NORMAL` | `RESOLVED` | `COMPLETED` (`resolvedLate: false`) | Ready for Coordinator closure |
+| `REQ-000006` | `[SEED] Replay demo intake inspection request` | `NORMAL` | `NEW` | `ON_TRACK` | Fixed `clientRequestId` (`demo-replay-req-0001`) for replay demo |
+| `REQ-000007` | `[SEED] New low Biyagama generator maintenance` | `LOW` | `NEW` | `ON_TRACK` | Second `Biyagama Plant` fixture for triage demo |
+
+- **Deterministic references & recovery**: Deterministic references (`REQ-000001`–`REQ-000007`) are verified strictly on `db:reset` (`assertExpectedReferences: true`); incremental `db:seed` (`assertExpectedReferences: false`) warns instead of failing if prior non-seed records shifted sequence numbers. If a seeded request was modified externally or is inconsistent during `db:seed`, recover cleanly using the guarded reset command in Section 4:
+  ```powershell
+  $env:ALLOW_DESTRUCTIVE_DB="true"; $env:DEMO_MODE="true"; npm run db:reset -- --confirm-dev-reset
+  ```
