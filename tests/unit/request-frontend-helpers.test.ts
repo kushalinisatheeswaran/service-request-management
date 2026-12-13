@@ -180,6 +180,12 @@ describe("Stage 3A Request Frontend Helpers", () => {
       );
       expect(resolvePostLoginPath("COORDINATOR", "/requests")).toBe("/requests");
       expect(resolvePostLoginPath("TECHNICIAN", "/requests")).toBe("/my-work");
+      expect(resolvePostLoginPath("TECHNICIAN", "/requests/req-1")).toBe(
+        "/requests/req-1",
+      );
+      expect(resolvePostLoginPath("COORDINATOR", "/requests/new?foo=1")).toBe(
+        "/customers",
+      );
     });
   });
 

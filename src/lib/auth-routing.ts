@@ -75,10 +75,16 @@ export function resolvePostLoginPath(
   if (safePath === "/customers/new" && !canManageCustomers(role)) {
     return getDefaultRouteForRole(role);
   }
-  if (safePath === "/requests/new" && !canCreateRequest(role)) {
+  if (
+    (safePath === "/requests/new" || safePath.startsWith("/requests/new?")) &&
+    !canCreateRequest(role)
+  ) {
     return getDefaultRouteForRole(role);
   }
-  if (safePath.startsWith("/requests") && !canAccessRequests(role)) {
+  if (
+    (safePath === "/requests" || safePath.startsWith("/requests?")) &&
+    !canAccessRequests(role)
+  ) {
     return getDefaultRouteForRole(role);
   }
   if (safePath.startsWith("/my-work") && role !== "TECHNICIAN") {
