@@ -3,7 +3,7 @@
 Internal customer and service request management application built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Prisma 7** (`@prisma/adapter-pg`), **PostgreSQL**, **Zod**, **bcryptjs**, **jose**, **libphonenumber-js**, and **Vitest**.
 
 > [!NOTE]
-> Current implementation covers **Day 1 + Day 2 (Customers, Locations, Contacts & Stage A Demo Seed/Guards)**. Request workflows, SLA evaluation, lifecycle transitions, and Stage B request fixtures follow in Days 3–5.
+> Current implementation covers **Days 1–4 and Day 5 Stage 1** (authentication, customers/locations/contacts, Stage A seed/guards, service requests, SLA calculation, idempotency, sequential lifecycle transitions, progress notes, queue/technician APIs, request UI pages, and the gated Demo Clock API/UI). Stage B request seed fixtures, final manual rehearsal, and walkthrough video remain pending.
 
 ---
 
@@ -33,7 +33,7 @@ Configure these variables without committing `.env` or `.env.test`:
 | `DATABASE_URL` | Yes | PostgreSQL connection string (Neon pooled URL or local PostgreSQL URL). |
 | `DIRECT_URL` | No | Direct/unpooled URL for Prisma CLI migrations (`prisma.config.ts` falls back to `DATABASE_URL`). |
 | `AUTH_SECRET` | Yes | Secret (32+ random characters) used by `jose` to sign/verify `srm_session` JWT cookies. |
-| `DEMO_MODE` | No | Set `"true"` in `.env` to enable `DbDemoClock` and allow dev seed/reset scripts; `"false"` otherwise. |
+| `DEMO_MODE` | No | Set `"true"` **only** in local/demo `.env` environments to enable `DbDemoClock`, `/api/demo/clock`, and dev seed/reset scripts; must remain `"false"` in production and test environments. |
 | `DEFAULT_PHONE_REGION` | No | ISO 3166-1 alpha-2 region for `libphonenumber-js` (configured as `"LK"`). |
 | `ALLOW_DESTRUCTIVE_DB` | No | Must be `"true"` when running destructive reset or integration test suites. |
 

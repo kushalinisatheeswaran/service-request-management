@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useDemoClock } from "@/components/demo-clock-provider";
 import { useSession } from "@/components/session-provider";
+import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
 import {
   PriorityBadge,
@@ -14,6 +16,7 @@ import { RequestTimeline } from "@/components/requests/request-timeline";
 import { apiFetch } from "@/lib/api-client";
 import {
   canViewCustomerLink,
+  computeIsoWithOffsetMs,
   formatUtcTimestamp,
   mapRequestActionError,
   REQUEST_CATEGORY_LABELS,
@@ -27,6 +30,12 @@ interface RequestDetailClientProps {
 
 export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
   const { user, status: sessionStatus } = useSession();
+  const {
+    enabled: demoClockEnabled,
+    clockRevision,
+    pending: demoClockPending,
+    freezeAt,
+  } = useDemoClock();
 
   const [request, setRequest] = useState<RequestDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,6 +113,19 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
       abortRef.current?.abort();
     };
   }, [fetchRequest]);
+
+  useEffect(() => {
+    if (clockRevision === 0) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        void fetchRequest();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [clockRevision, fetchRequest]);
 
   const handleActionStart = useCallback(() => {
     setActionSuccess(null);
@@ -211,6 +233,48 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
             {request.title}
           </p>
         </div>
+
+        {demoClockEnabled ? (
+          <div
+            aria-label="Demo SLA clock quick jumps"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs"
+          >
+            <span className="font-medium text-amber-950">Jump clock to:</span>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={demoClockPending}
+              onClick={() => {
+                const target = computeIsoWithOffsetMs(request.dueAt, -1000);
+                if (target) void freezeAt(target);
+              }}
+            >
+              Due − 1 s
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={demoClockPending}
+              onClick={() => {
+                const target = computeIsoWithOffsetMs(request.dueAt, 0);
+                if (target) void freezeAt(target);
+              }}
+            >
+              At due time
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={demoClockPending}
+              onClick={() => {
+                const target = computeIsoWithOffsetMs(request.dueAt, 1000);
+                if (target) void freezeAt(target);
+              }}
+            >
+              Due + 1 s
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {actionSuccess ? (

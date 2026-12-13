@@ -1743,3 +1743,74 @@ Roles: `COORDINATOR` only (`401 UNAUTHENTICATED`, `403 FORBIDDEN` for `INTAKE` a
   }
 }
 ```
+
+---
+
+## Demo Clock (Demo Mode Only)
+
+### `GET /api/demo/clock`
+Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentication otherwise). When enabled, requires an authenticated active user (`INTAKE`, `COORDINATOR`, or `TECHNICIAN`; `401 UNAUTHENTICATED` when signed out).
+
+**Success (`200 OK`, illustrative frozen state matching unit tests)**
+```json
+{
+  "enabled": true,
+  "mode": "frozen",
+  "frozenAt": "2026-01-15T12:00:00.000Z",
+  "now": "2026-01-15T12:00:00.000Z"
+}
+```
+
+**Error (`404 NOT_FOUND`, when `DEMO_MODE !== "true"`)**
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found.",
+    "details": null
+  }
+}
+```
+
+### `POST /api/demo/clock`
+Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentication otherwise). Enforces same-origin (`403 FORBIDDEN` on mismatched `Origin`) and active authenticated session (`INTAKE`, `COORDINATOR`, or `TECHNICIAN`). Strictly validates one of:
+- `{ "action": "realtime" }` — clears frozen mode and returns to system time
+- `{ "action": "freeze", "frozenAt": "2026-01-15T17:30:00+05:30" }` — requires ISO-8601 timestamp with explicit timezone; normalized with `toISOString()`
+- `{ "action": "advance", "amount": 1, "unit": "hours" }` — positive bounded integer (`unit`: `"seconds"`, `"minutes"`, or `"hours"`)
+
+**Request (`freeze`)**
+```json
+{
+  "action": "freeze",
+  "frozenAt": "2026-01-15T17:30:00+05:30"
+}
+```
+
+**Success (`200 OK`, normalized UTC)**
+```json
+{
+  "enabled": true,
+  "mode": "frozen",
+  "frozenAt": "2026-01-15T12:00:00.000Z",
+  "now": "2026-01-15T12:00:00.000Z"
+}
+```
+
+**Error (`422 VALIDATION_ERROR`, timezone-free timestamp)**
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed.",
+    "details": {
+      "issues": [
+        {
+          "path": "frozenAt",
+          "message": "frozenAt must be a valid ISO-8601 timestamp with an explicit timezone (e.g. 2026-01-15T12:00:00Z or +05:30).",
+          "code": "custom"
+        }
+      ]
+    }
+  }
+}
+```

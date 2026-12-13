@@ -199,11 +199,12 @@ export interface RequestQueueFilterState {
 }
 
 /**
- * Formats an ISO string or Date in explicit UTC (`YYYY-MM-DD HH:mm UTC`),
- * matching the server SLA clock regardless of browser timezone.
+ * Formats an ISO string or Date in explicit UTC (`YYYY-MM-DD HH:mm UTC`
+ * or `YYYY-MM-DD HH:mm:ss UTC`), matching the server SLA clock.
  */
 export function formatUtcTimestamp(
   value: string | Date | null | undefined,
+  options: { includeSeconds?: boolean } = {},
 ): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
@@ -214,7 +215,24 @@ export function formatUtcTimestamp(
   const day = String(date.getUTCDate()).padStart(2, "0");
   const hours = String(date.getUTCHours()).padStart(2, "0");
   const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  if (options.includeSeconds) {
+    const seconds = String(date.getUTCSeconds()).padStart(2, "0");
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds} UTC`;
+  }
   return `${year}-${month}-${day} ${hours}:${minutes} UTC`;
+}
+
+/**
+ * Pure ISO offset calculator (`baseIso + offsetMs`) returning canonical UTC ISO.
+ * Performs no SLA or overdue state evaluation.
+ */
+export function computeIsoWithOffsetMs(
+  baseIso: string,
+  offsetMs: number,
+): string | null {
+  const ms = Date.parse(baseIso);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms + offsetMs).toISOString();
 }
 
 /**

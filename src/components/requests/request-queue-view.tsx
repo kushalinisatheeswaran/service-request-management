@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDemoClock } from "@/components/demo-clock-provider";
 import { useSession } from "@/components/session-provider";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ui/error-message";
@@ -36,6 +37,7 @@ interface RequestQueueViewProps {
 export function RequestQueueView({ mode }: RequestQueueViewProps) {
   const router = useRouter();
   const { user, status: sessionStatus } = useSession();
+  const { clockRevision } = useDemoClock();
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -192,6 +194,19 @@ export function RequestQueueView({ mode }: RequestQueueViewProps) {
       queueAbortRef.current?.abort();
     };
   }, [loadRequests]);
+
+  useEffect(() => {
+    if (clockRevision === 0) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        void loadRequests();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [clockRevision, loadRequests]);
 
   const handlePriorityChange = (next: "" | RequestPriorityValue) => {
     setPriorityFilter(next);

@@ -8,6 +8,7 @@ import {
   getDefaultRouteForRole,
   getNavItemsForRole,
 } from "@/lib/auth-routing";
+import { DemoClockBar } from "./demo-clock-bar";
 import { useSession } from "./session-provider";
 import { Button } from "./ui/button";
 
@@ -120,6 +121,7 @@ export function AppShell({ allowedRoles, children }: AppShellProps) {
           </div>
         </div>
       </header>
+      <DemoClockBar />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
