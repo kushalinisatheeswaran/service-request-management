@@ -39,19 +39,19 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/55 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-surface p-6 shadow-xl">
         <h2
           id="confirm-dialog-title"
-          className="text-lg font-semibold text-slate-900"
+          className="text-lg font-semibold text-ink"
         >
           {title}
         </h2>
-        <div className="mt-3 text-sm text-slate-700">{children}</div>
+        <div className="mt-3 text-sm text-muted">{children}</div>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button
             variant="secondary"

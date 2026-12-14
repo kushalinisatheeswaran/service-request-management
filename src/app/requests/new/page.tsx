@@ -24,6 +24,7 @@ import type {
 } from "@/lib/customer-validation";
 import {
   DESCRIPTION_MAX_LENGTH,
+  formatRequestDisplayTitle,
   formatUtcTimestamp,
   REQUEST_CATEGORIES,
   REQUEST_CATEGORY_LABELS,
@@ -365,7 +366,9 @@ function NewRequestFormContent() {
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">Title</dt>
-              <dd className="mt-0.5 text-slate-800">{created.title}</dd>
+              <dd className="mt-0.5 text-slate-800">
+                {formatRequestDisplayTitle(created.title)}
+              </dd>
             </div>
           </dl>
 
@@ -706,10 +709,7 @@ function NewRequestFormContent() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-          <p className="font-mono text-xs text-slate-400">
-            Submission key: {clientRequestId.slice(0, 8)}…
-          </p>
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
           <Button
             type="submit"
             pending={pending}

@@ -6,9 +6,13 @@ import {
 
 interface RequestTimelineProps {
   events: RequestEventDto[];
+  locationLabels?: Record<string, string>;
 }
 
-export function RequestTimeline({ events }: RequestTimelineProps) {
+export function RequestTimeline({
+  events,
+  locationLabels,
+}: RequestTimelineProps) {
   return (
     <section
       aria-labelledby="request-timeline-heading"
@@ -31,7 +35,9 @@ export function RequestTimeline({ events }: RequestTimelineProps) {
       ) : (
         <ol className="mt-4 space-y-4">
           {events.map((event) => {
-            const summary = formatRequestEventSummary(event);
+            const summary = formatRequestEventSummary(event, {
+              locationLabels,
+            });
             return (
               <li
                 key={event.id}

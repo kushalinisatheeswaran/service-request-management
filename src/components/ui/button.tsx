@@ -11,11 +11,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-400 disabled:bg-slate-400",
+    "bg-terracotta text-white shadow-xs hover:bg-terracotta-hover focus-visible:ring-terracotta disabled:bg-border-strong disabled:text-muted",
   secondary:
-    "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 focus-visible:ring-slate-300 disabled:bg-slate-100 disabled:text-slate-400",
+    "border border-border-strong bg-surface text-ink shadow-xs hover:bg-surface-subtle focus-visible:ring-terracotta disabled:bg-surface-subtle disabled:text-muted",
   ghost:
-    "text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-300 disabled:text-slate-400",
+    "text-ink hover:bg-surface-subtle focus-visible:ring-terracotta disabled:text-muted",
 };
 
 export function Button({
@@ -33,7 +33,7 @@ export function Button({
       type={type}
       disabled={Boolean(disabled || pending)}
       aria-busy={pending ? true : undefined}
-      className={`inline-flex items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${className}`}
       {...props}
     >
       {pending ? (pendingText ?? "Working...") : children}

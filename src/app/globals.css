@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f0eb;
+  --foreground: #2c1a0e;
 }
 
 @theme inline {
@@ -10,6 +10,66 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Core Warm Earthy Surfaces & Borders */
+  --color-canvas: #f5f0eb;
+  --color-surface: #faf8f5;
+  --color-surface-subtle: #efe9e2;
+  --color-border: #e5ddd3;
+  --color-border-strong: #d6c8b8;
+
+  /* Chrome & Primary Actions */
+  --color-espresso: #3b2314;
+  --color-espresso-hover: #4e311e;
+  --color-terracotta: #9c5a34;
+  --color-terracotta-hover: #7d4525;
+
+  /* Typography */
+  --color-ink: #2c1a0e;
+  --color-muted: #6e5d52;
+  --color-chrome-text: #faf8f5;
+  --color-chrome-muted: #d6c8b8;
+
+  /* SLA Badges */
+  --color-sla-ontrack-bg: #e3efe8;
+  --color-sla-ontrack-fg: #2e5a44;
+  --color-sla-duenow-bg: #f7e8d4;
+  --color-sla-duenow-fg: #8c5319;
+  --color-sla-overdue-bg: #f9e2df;
+  --color-sla-overdue-fg: #9e3326;
+  --color-sla-completed-bg: #ede7e1;
+  --color-sla-completed-fg: #574b43;
+  --color-resolved-late-bg: #fdf0e6;
+  --color-resolved-late-fg: #8c4716;
+
+  /* Priority Badges */
+  --color-prio-urgent-bg: #f8e5e8;
+  --color-prio-urgent-fg: #8f2d3b;
+  --color-prio-normal-bg: #efe9e2;
+  --color-prio-normal-fg: #524339;
+  --color-prio-low-bg: #faf8f5;
+  --color-prio-low-fg: #5e5046;
+
+  /* Request Status Badges */
+  --color-status-new-bg: #efeae4;
+  --color-status-new-fg: #4e433b;
+  --color-status-triaged-bg: #e4edf5;
+  --color-status-triaged-fg: #2b4c65;
+  --color-status-assigned-bg: #eae7f6;
+  --color-status-assigned-fg: #433878;
+  --color-status-resolved-bg: #e2f0ec;
+  --color-status-resolved-fg: #275347;
+  --color-status-closed-bg: #e4ddd6;
+  --color-status-closed-fg: #3e3631;
+
+  /* Demo Clock Strip */
+  --color-demo-bg: #efe4d6;
+  --color-demo-fg: #6b4423;
+
+  /* Error & Alert Tones */
+  --color-danger-bg: #fdf1ef;
+  --color-danger-border: #e5b7b1;
+  --color-danger-fg: #8c261b;
 }
 
 body {

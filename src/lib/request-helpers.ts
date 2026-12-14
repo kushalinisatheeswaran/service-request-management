@@ -117,6 +117,7 @@ export interface RequestDetailDto {
     id: string;
     name: string;
   } | null;
+  locationLabels?: Record<string, string>;
   events: RequestEventDto[];
 }
 
@@ -196,6 +197,14 @@ export interface RequestQueueFilterState {
   assignedStaffId?: string;
   page: number;
   pageSize: number;
+}
+
+/**
+ * Strips only a leading `[SEED]` display prefix while preserving stored titles,
+ * search queries, sorting, and any other bracketed text.
+ */
+export function formatRequestDisplayTitle(title: string): string {
+  return title.replace(/^\[SEED\]\s*/, "");
 }
 
 /**
@@ -284,26 +293,30 @@ export function getSlaBadgeMeta(
     case "OVERDUE":
       return {
         label: "Overdue",
-        toneClass: "bg-red-50 text-red-800 ring-1 ring-red-600/25",
+        toneClass:
+          "bg-sla-overdue-bg text-sla-overdue-fg ring-1 ring-sla-overdue-fg/25 font-semibold",
         showResolvedLate: false,
       };
     case "DUE_NOW":
       return {
         label: "Due now",
-        toneClass: "bg-amber-50 text-amber-800 ring-1 ring-amber-600/25",
+        toneClass:
+          "bg-sla-duenow-bg text-sla-duenow-fg ring-1 ring-sla-duenow-fg/25",
         showResolvedLate: false,
       };
     case "COMPLETED":
       return {
         label: "Completed",
-        toneClass: "bg-slate-100 text-slate-700 ring-1 ring-slate-500/20",
+        toneClass:
+          "bg-sla-completed-bg text-sla-completed-fg ring-1 ring-border-strong",
         showResolvedLate: Boolean(resolvedLate),
       };
     case "ON_TRACK":
     default:
       return {
         label: "On track",
-        toneClass: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20",
+        toneClass:
+          "bg-sla-ontrack-bg text-sla-ontrack-fg ring-1 ring-sla-ontrack-fg/20",
         showResolvedLate: false,
       };
   }
@@ -555,7 +568,16 @@ function readJsonRecordString(
   return typeof val === "string" && val.trim().length > 0 ? val : null;
 }
 
-function formatEditedFieldValue(key: string, value: unknown): string {
+export interface FormatRequestEventOptions {
+  locationLabels?: Record<string, string>;
+}
+
+function formatEditedFieldValue(
+  key: string,
+  value: unknown,
+  record: Record<string, unknown>,
+  options?: FormatRequestEventOptions,
+): string {
   if (value === null || value === undefined) return "—";
   const str = String(value);
   if (key === "dueAt") {
@@ -567,6 +589,17 @@ function formatEditedFieldValue(key: string, value: unknown): string {
   if (key === "priority" && str in REQUEST_PRIORITY_LABELS) {
     return REQUEST_PRIORITY_LABELS[str as RequestPriorityValue];
   }
+  if (key === "locationId") {
+    const inlineLabel = readJsonRecordString(record, "locationLabel");
+    if (inlineLabel) {
+      return inlineLabel;
+    }
+    const resolved = options?.locationLabels?.[str];
+    if (typeof resolved === "string" && resolved.trim().length > 0) {
+      return resolved;
+    }
+    return "Unavailable location";
+  }
   return str;
 }
 
@@ -576,7 +609,7 @@ const EDITED_FIELD_LABELS: Record<string, string> = {
   category: "Category",
   priority: "Priority",
   dueAt: "Due time",
-  locationId: "Location ID",
+  locationId: "Location",
 };
 
 const EDITED_FIELD_ORDER = [
@@ -593,6 +626,7 @@ const EDITED_FIELD_ORDER = [
  */
 export function formatRequestEventSummary(
   event: RequestEventDto,
+  options?: FormatRequestEventOptions,
 ): FormattedRequestEventSummary {
   const statusTransition =
     event.fromStatus && event.toStatus
@@ -657,8 +691,18 @@ export function formatRequestEventSummary(
       ];
       const details = orderedKeys.map((key) => {
         const label = EDITED_FIELD_LABELS[key] ?? key;
-        const oldFormatted = formatEditedFieldValue(key, oldRec[key]);
-        const newFormatted = formatEditedFieldValue(key, newRec[key]);
+        const oldFormatted = formatEditedFieldValue(
+          key,
+          oldRec[key],
+          oldRec,
+          options,
+        );
+        const newFormatted = formatEditedFieldValue(
+          key,
+          newRec[key],
+          newRec,
+          options,
+        );
         return `${label}: ${oldFormatted} → ${newFormatted}`;
       });
       return {

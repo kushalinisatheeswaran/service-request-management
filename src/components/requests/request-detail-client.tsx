@@ -17,6 +17,7 @@ import { apiFetch } from "@/lib/api-client";
 import {
   canViewCustomerLink,
   computeIsoWithOffsetMs,
+  formatRequestDisplayTitle,
   formatUtcTimestamp,
   mapRequestActionError,
   REQUEST_CATEGORY_LABELS,
@@ -230,7 +231,7 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
             />
           </div>
           <p className="mt-1 text-base font-medium text-slate-800">
-            {request.title}
+            {formatRequestDisplayTitle(request.title)}
           </p>
         </div>
 
@@ -437,7 +438,13 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
         onVersionConflict={handleVersionConflict}
       />
 
-      <RequestTimeline events={request.events} />
+      <RequestTimeline
+        events={request.events}
+        locationLabels={{
+          ...(request.locationLabels ?? {}),
+          [request.location.id]: request.location.label,
+        }}
+      />
     </div>
   );
 }

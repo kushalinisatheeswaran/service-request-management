@@ -14,6 +14,7 @@ import {
 import {
   buildRequestQueueQueryParams,
   DESCRIPTION_MAX_LENGTH,
+  formatRequestDisplayTitle,
   formatUtcTimestamp,
   getSlaBadgeMeta,
   REQUEST_CATEGORIES,
@@ -226,6 +227,29 @@ describe("Stage 3A Request Frontend Helpers", () => {
       expect(isIdempotencyKeyReusedError(otherErr)).toBe(false);
       expect(isIdempotencyKeyReusedError(new Error("Network error"))).toBe(
         false,
+      );
+    });
+  });
+
+  describe("formatRequestDisplayTitle", () => {
+    it("hides only the leading [SEED] prefix while preserving other text and brackets", () => {
+      expect(
+        formatRequestDisplayTitle("[SEED] On-track low plumbing valve inspect"),
+      ).toBe("On-track low plumbing valve inspect");
+      expect(formatRequestDisplayTitle("[SEED]   Extra spaces")).toBe(
+        "Extra spaces",
+      );
+      expect(formatRequestDisplayTitle("[URGENT] Chiller panel alarm")).toBe(
+        "[URGENT] Chiller panel alarm",
+      );
+      expect(formatRequestDisplayTitle("Fix [SEED] panel alarm")).toBe(
+        "Fix [SEED] panel alarm",
+      );
+      expect(formatRequestDisplayTitle("[SEEDING] Valve inspection")).toBe(
+        "[SEEDING] Valve inspection",
+      );
+      expect(formatRequestDisplayTitle("Regular request title")).toBe(
+        "Regular request title",
       );
     });
   });

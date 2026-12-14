@@ -21,33 +21,33 @@ export function TextField({
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block text-sm font-medium text-slate-800"
+        className="block text-sm font-medium text-ink"
       >
         {label}
-        {required ? <span className="ml-0.5 text-red-600">*</span> : null}
+        {required ? <span className="ml-0.5 text-danger-fg">*</span> : null}
       </label>
       <input
         id={id}
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`block w-full rounded-md border px-3 py-2 text-sm text-slate-900 shadow-xs outline-none transition-colors placeholder:text-slate-400 focus:ring-2 ${
+        className={`block w-full rounded-lg border px-3 py-2 text-sm text-ink shadow-xs outline-none transition-colors placeholder:text-muted/70 focus:ring-2 ${
           error
-            ? "border-red-500 bg-red-50/30 focus:border-red-600 focus:ring-red-200"
-            : "border-slate-300 bg-white focus:border-slate-900 focus:ring-slate-200"
-        } disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500`}
+            ? "border-danger-fg bg-danger-bg/50 focus:border-danger-fg focus:ring-danger-fg/20"
+            : "border-border-strong bg-surface focus:border-terracotta focus:ring-terracotta/20"
+        } disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-muted`}
         {...props}
       />
       {hint && !error ? (
-        <p id={hintId} className="text-xs text-slate-500">
+        <p id={hintId} className="text-xs text-muted">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-red-600">
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger-fg">
           {error}
         </p>
       ) : null}

@@ -37,23 +37,26 @@ export function DemoClockBar() {
   return (
     <div
       aria-label="Demo clock controls"
-      className="border-b border-amber-200 bg-amber-50/80 text-slate-900"
+      className="border-b border-border-strong bg-demo-bg text-demo-fg"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold uppercase tracking-wide text-amber-900">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded bg-espresso px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-chrome-text">
+            DEMO
+          </span>
+          <span className="font-semibold uppercase tracking-wide text-demo-fg">
             Demo Clock
           </span>
           <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
               clock.mode === "frozen"
-                ? "bg-amber-200/80 text-amber-950"
-                : "bg-emerald-100 text-emerald-900"
+                ? "bg-terracotta/15 text-demo-fg ring-1 ring-terracotta/30"
+                : "bg-sla-ontrack-bg text-sla-ontrack-fg ring-1 ring-sla-ontrack-fg/20"
             }`}
           >
             {clock.mode === "frozen" ? "Frozen" : "Realtime"}
           </span>
-          <span className="font-mono font-semibold text-slate-900">
+          <span className="font-mono font-semibold text-ink">
             {formatUtcTimestamp(clock.now, { includeSeconds: true })}
           </span>
         </div>
@@ -103,7 +106,7 @@ export function DemoClockBar() {
                 setFreezeDraft(e.target.value);
                 if (localError) setLocalError(null);
               }}
-              className="w-48 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 shadow-xs focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:bg-slate-100"
+              className="w-52 rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 font-mono text-xs text-ink shadow-xs transition-colors focus:border-terracotta focus:outline-none focus:ring-2 focus:ring-terracotta/25 disabled:bg-surface-subtle disabled:text-muted"
             />
             <Button
               type="submit"
@@ -131,7 +134,7 @@ export function DemoClockBar() {
       </div>
 
       {activeError ? (
-        <div className="mx-auto max-w-6xl px-4 pb-2 text-xs font-medium text-red-700 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 pb-2 text-xs font-medium text-danger-fg sm:px-6 lg:px-8">
           {activeError}
         </div>
       ) : null}

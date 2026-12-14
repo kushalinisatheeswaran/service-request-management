@@ -32,10 +32,10 @@ export function StatusCountsBar({
         disabled={disabled}
         aria-pressed={selectedStatus === ""}
         onClick={() => onSelectStatus("")}
-        className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
           selectedStatus === ""
-            ? "border-slate-900 bg-slate-900 text-white"
-            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            ? "border-terracotta bg-terracotta text-white shadow-xs"
+            : "border-border-strong bg-surface text-ink hover:bg-surface-subtle"
         }`}
       >
         <span>All</span>
@@ -43,7 +43,7 @@ export function StatusCountsBar({
           className={`rounded-full px-1.5 py-0.2 text-[11px] font-semibold ${
             selectedStatus === ""
               ? "bg-white/20 text-white"
-              : "bg-slate-100 text-slate-800"
+              : "bg-surface-subtle text-ink"
           }`}
         >
           {statusCounts ? totalAll : "—"}
@@ -60,10 +60,10 @@ export function StatusCountsBar({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onSelectStatus(active ? "" : statusKey)}
-            className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
               active
-                ? "border-slate-900 bg-slate-900 text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                ? "border-terracotta bg-terracotta text-white shadow-xs"
+                : "border-border-strong bg-surface text-ink hover:bg-surface-subtle"
             }`}
           >
             <span>{REQUEST_STATUS_LABELS[statusKey]}</span>
@@ -71,7 +71,7 @@ export function StatusCountsBar({
               className={`rounded-full px-1.5 py-0.2 text-[11px] font-semibold ${
                 active
                   ? "bg-white/20 text-white"
-                  : "bg-slate-100 text-slate-800"
+                  : "bg-surface-subtle text-ink"
               }`}
             >
               {statusCounts ? count : "—"}

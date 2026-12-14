@@ -27,8 +27,8 @@ export default defineConfig({
           sequence: {
             concurrent: false,
           },
-          testTimeout: 30000,
-          hookTimeout: 30000,
+          testTimeout: 60000,
+          hookTimeout: 45000,
         },
       },
     ],

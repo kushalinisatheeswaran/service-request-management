@@ -23,11 +23,11 @@ export function Pagination({
   const end = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm text-muted">
       <p>
-        Showing <span className="font-medium text-slate-900">{start}</span>–
-        <span className="font-medium text-slate-900">{end}</span> of{" "}
-        <span className="font-medium text-slate-900">{total}</span>
+        Showing <span className="font-medium text-ink">{start}</span>–
+        <span className="font-medium text-ink">{end}</span> of{" "}
+        <span className="font-medium text-ink">{total}</span>
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -37,7 +37,7 @@ export function Pagination({
         >
           Previous
         </Button>
-        <span className="px-2 text-xs font-medium text-slate-700">
+        <span className="px-2 text-xs font-medium text-ink">
           Page {page} of {Math.max(1, totalPages)}
         </span>
         <Button

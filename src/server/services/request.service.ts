@@ -132,6 +132,7 @@ export interface RequestDto {
     id: string;
     name: string;
   } | null;
+  locationLabels?: Record<string, string>;
   events: RequestEventDto[];
 }
 
@@ -203,9 +204,79 @@ export function toRequestEventDto(event: {
   };
 }
 
+function collectEditedLocationIds(
+  events: ReadonlyArray<{
+    type: RequestEventType;
+    oldValue: Prisma.JsonValue | null;
+    newValue: Prisma.JsonValue | null;
+  }>,
+): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.type !== "EDITED") continue;
+    for (const record of [event.oldValue, event.newValue]) {
+      if (record && typeof record === "object" && !Array.isArray(record)) {
+        const raw = (record as Record<string, unknown>).locationId;
+        if (typeof raw === "string" && raw.trim().length > 0) {
+          ids.add(raw);
+        }
+      }
+    }
+  }
+  return [...ids];
+}
+
+async function buildRequestDtoWithLocations(
+  db: Pick<PrismaClient, "serviceLocation">,
+  request: RequestWithDetails,
+  now: Date,
+): Promise<RequestDto> {
+  const referencedIds = collectEditedLocationIds(request.events);
+  if (referencedIds.length === 0) {
+    return toRequestDto(request, now);
+  }
+
+  const locationLabels: Record<string, string> = {};
+  const missingIds: string[] = [];
+
+  for (const locId of referencedIds) {
+    if (locId === request.location.id) {
+      locationLabels[locId] = request.location.label;
+    } else {
+      missingIds.push(locId);
+    }
+  }
+
+  if (
+    missingIds.length > 0 &&
+    typeof db.serviceLocation?.findMany === "function"
+  ) {
+    const found = await db.serviceLocation.findMany({
+      where: {
+        id: { in: missingIds },
+        customerId: request.customer.id,
+      },
+      select: {
+        id: true,
+        label: true,
+      },
+    });
+    for (const loc of found) {
+      locationLabels[loc.id] = loc.label;
+    }
+  }
+
+  return toRequestDto(
+    request,
+    now,
+    Object.keys(locationLabels).length > 0 ? locationLabels : undefined,
+  );
+}
+
 export function toRequestDto(
   request: RequestWithDetails,
   now: Date,
+  locationLabels?: Record<string, string>,
 ): RequestDto {
   return {
     id: request.id,
@@ -249,6 +320,7 @@ export function toRequestDto(
           name: request.assignedStaff.name,
         }
       : null,
+    ...(locationLabels ? { locationLabels } : {}),
     events: request.events.map(toRequestEventDto),
   };
 }
@@ -486,7 +558,7 @@ export async function getRequestById(
   }
 
   const now = await clock.now();
-  return toRequestDto(request, now);
+  return buildRequestDtoWithLocations(db, request, now);
 }
 
 export async function updateRequest(
@@ -574,7 +646,7 @@ export async function updateRequest(
 
     if (Object.keys(newValue).length === 0) {
       const now = await clock.now();
-      return toRequestDto(existing, now);
+      return buildRequestDtoWithLocations(tx, existing, now);
     }
 
     const updateResult = await tx.request.updateMany({
@@ -615,7 +687,7 @@ export async function updateRequest(
       include: REQUEST_DETAIL_INCLUDE,
     });
 
-    return toRequestDto(updated, now);
+    return buildRequestDtoWithLocations(tx, updated, now);
   }, TX_OPTIONS);
 }
 
@@ -797,7 +869,7 @@ export async function transitionRequestStatus(
       include: REQUEST_DETAIL_INCLUDE,
     });
 
-    return toRequestDto(updated, now);
+    return buildRequestDtoWithLocations(tx, updated, now);
   }, TX_OPTIONS);
 }
 
@@ -883,7 +955,7 @@ export async function addProgressNote(
       include: REQUEST_DETAIL_INCLUDE,
     });
 
-    return toRequestDto(updated, now);
+    return buildRequestDtoWithLocations(tx, updated, now);
   }, TX_OPTIONS);
 }
 

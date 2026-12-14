@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { ApiError, type UserRole } from "@/lib/api-client";
+import { FixedClock } from "@/server/clock";
+import { getRequestById } from "@/server/services/request.service";
 import {
   buildRequestEditPatchPayload,
   canViewCustomerLink,
@@ -169,6 +172,49 @@ describe("Stage 3B Request Detail Frontend Helpers", () => {
       ]);
     });
 
+    it("resolves readable location names for EDITED locationId changes and never exposes raw UUIDs when missing", () => {
+      const locOld = "9bd9287d-ca20-4f6b-ad48-51f4e8fe21a1";
+      const locNew = "02045fa3-34a6-449e-9f04-e00d9d36889e";
+      const editedLocation: RequestEventDto = {
+        id: 8,
+        type: "EDITED",
+        fromStatus: null,
+        toStatus: null,
+        oldValue: { locationId: locOld },
+        newValue: { locationId: locNew },
+        note: null,
+        createdAt: "2026-01-15T12:05:00.000Z",
+        actor: baseActor,
+      };
+
+      const resolved = formatRequestEventSummary(editedLocation, {
+        locationLabels: {
+          [locOld]: "Biyagama Plant",
+          [locNew]: "Colombo Head Office",
+        },
+      });
+      expect(resolved.details).toEqual([
+        "Location: Biyagama Plant → Colombo Head Office",
+      ]);
+
+      const partial = formatRequestEventSummary(editedLocation, {
+        locationLabels: {
+          [locNew]: "Colombo Head Office",
+        },
+      });
+      expect(partial.details).toEqual([
+        "Location: Unavailable location → Colombo Head Office",
+      ]);
+      expect(partial.details[0]).not.toContain(locOld);
+
+      const missingAll = formatRequestEventSummary(editedLocation);
+      expect(missingAll.details).toEqual([
+        "Location: Unavailable location → Unavailable location",
+      ]);
+      expect(missingAll.details[0]).not.toContain(locOld);
+      expect(missingAll.details[0]).not.toContain(locNew);
+    });
+
     it("formats ASSIGNED and REASSIGNED events with technician names from oldValue and newValue", () => {
       const assigned = formatRequestEventSummary({
         id: 4,
@@ -242,6 +288,99 @@ describe("Stage 3B Request Detail Frontend Helpers", () => {
       expect(resolved.noteText).toBe(
         "Verified unit temperature holds steady.",
       );
+    });
+  });
+
+  describe("getRequestById event locationLabels resolution", () => {
+    it("resolves historical edited locationIds scoped to the request customer and blocks unauthorized technicians before querying locations", async () => {
+      const oldLocId = "9bd9287d-ca20-4f6b-ad48-51f4e8fe21a1";
+      const curLocId = "02045fa3-34a6-449e-9f04-e00d9d36889e";
+      const findManyLocations = vi
+        .fn()
+        .mockResolvedValue([{ id: oldLocId, label: "Colombo Head Office" }]);
+
+      const mockRow = {
+        id: "req-1",
+        reference: "REQ-000008",
+        clientRequestId: "cli-req-1",
+        category: "ELECTRICAL",
+        title: "Warehouse power issue",
+        description: "Panel trip",
+        priority: "NORMAL" as const,
+        status: "ASSIGNED" as const,
+        version: 4,
+        assignedStaffId: "tech-2",
+        createdAt: new Date("2026-01-15T12:00:00.000Z"),
+        dueAt: new Date("2026-01-16T12:00:00.000Z"),
+        triagedAt: new Date("2026-01-15T12:05:00.000Z"),
+        assignedAt: new Date("2026-01-15T12:10:00.000Z"),
+        resolvedAt: null,
+        closedAt: null,
+        resolutionNotes: null,
+        customer: {
+          id: "cust-1",
+          reference: "CUST-000001",
+          name: "Serendib Textiles Ltd",
+        },
+        location: {
+          id: curLocId,
+          label: "Manual Test Warehouse",
+          address: "100 Port Rd",
+        },
+        assignedStaff: {
+          id: "tech-2",
+          name: "Demo Technician 2",
+        },
+        events: [
+          {
+            id: 2,
+            type: "EDITED" as const,
+            fromStatus: null,
+            toStatus: null,
+            oldValue: { locationId: oldLocId },
+            newValue: { locationId: curLocId },
+            note: null,
+            createdAt: new Date("2026-01-15T12:02:00.000Z"),
+            actor: { id: "intake-1", name: "Demo Intake" },
+          },
+        ],
+      };
+
+      const fakeDb = {
+        request: {
+          findUnique: vi.fn().mockResolvedValue(mockRow),
+        },
+        serviceLocation: {
+          findMany: findManyLocations,
+        },
+      } as unknown as PrismaClient;
+
+      const clock = new FixedClock(new Date("2026-01-15T12:30:00.000Z"));
+
+      await expect(
+        getRequestById(fakeDb, clock, "req-1", {
+          id: "tech-other",
+          role: "TECHNICIAN",
+        }),
+      ).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+      expect(findManyLocations).not.toHaveBeenCalled();
+
+      const dto = await getRequestById(fakeDb, clock, "req-1", {
+        id: "tech-2",
+        role: "TECHNICIAN",
+      });
+      expect(findManyLocations).toHaveBeenCalledTimes(1);
+      expect(findManyLocations).toHaveBeenCalledWith({
+        where: {
+          id: { in: [oldLocId] },
+          customerId: "cust-1",
+        },
+        select: { id: true, label: true },
+      });
+      expect(dto.locationLabels).toEqual({
+        [oldLocId]: "Colombo Head Office",
+        [curLocId]: "Manual Test Warehouse",
+      });
     });
   });
 

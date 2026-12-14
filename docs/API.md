@@ -672,6 +672,20 @@ All request endpoints validate inputs strictly and return whitelist DTOs without
 ### `GET /api/requests/[id]`
 **Roles**: `INTAKE`, `COORDINATOR`, and `TECHNICIAN` (when `assignedStaffId === user.id`; unassigned or assigned to another technician returns `404 NOT_FOUND`)
 
+When `EDITED` audit events on the request reference `locationId` values, the response optionally includes `locationLabels` (`Record<string, string>`) resolving only those location IDs belonging to that request's customer so timelines can show readable location names without extra API calls or exposing other customer locations to technicians.
+
+**Derived from code, not captured (`locationLabels` additive snippet on historical location edit):**
+```json
+{
+  "request": {
+    "locationLabels": {
+      "03f906fe-6206-4d80-a737-5350f7477408": "Colombo Cold Room",
+      "7c8b6f20-4119-4f7c-b3a4-8b102f9d1111": "Biyagama Plant"
+    }
+  }
+}
+```
+
 **Success (`200 OK`)**
 ```json
 {
@@ -1751,7 +1765,7 @@ Roles: `COORDINATOR` only (`401 UNAUTHENTICATED`, `403 FORBIDDEN` for `INTAKE` a
 ### `GET /api/demo/clock`
 Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentication otherwise). When enabled, requires an authenticated active user (`INTAKE`, `COORDINATOR`, or `TECHNICIAN`; `401 UNAUTHENTICATED` when signed out).
 
-**Success (`200 OK`, illustrative frozen state matching unit tests)**
+**Success (`200 OK`, Derived from code, not captured.)**
 ```json
 {
   "enabled": true,
@@ -1761,7 +1775,7 @@ Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentic
 }
 ```
 
-**Error (`404 NOT_FOUND`, when `DEMO_MODE !== "true"`)**
+**Error (`404 NOT_FOUND`, when `DEMO_MODE !== "true"` — Derived from code, not captured.)**
 ```json
 {
   "error": {
@@ -1773,12 +1787,12 @@ Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentic
 ```
 
 ### `POST /api/demo/clock`
-Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentication otherwise). Enforces same-origin (`403 FORBIDDEN` on mismatched `Origin`) and active authenticated session (`INTAKE`, `COORDINATOR`, or `TECHNICIAN`). Strictly validates one of:
+Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentication otherwise). Enforces same-origin (`403 FORBIDDEN` on mismatched `Origin`) and active authenticated session (`INTAKE`, `COORDINATOR`, or `TECHNICIAN`). Strictly validates `.strict()` discriminated union payloads:
 - `{ "action": "realtime" }` — clears frozen mode and returns to system time
-- `{ "action": "freeze", "frozenAt": "2026-01-15T17:30:00+05:30" }` — requires ISO-8601 timestamp with explicit timezone; normalized with `toISOString()`
-- `{ "action": "advance", "amount": 1, "unit": "hours" }` — positive bounded integer (`unit`: `"seconds"`, `"minutes"`, or `"hours"`)
+- `{ "action": "freeze", "frozenAt": "2026-01-15T17:30:00+05:30" }` — requires ISO-8601 timestamp (`max` 64 chars) with explicit timezone (`Z` or `±HH:mm`); normalized with `toISOString()`
+- `{ "action": "advance", "amount": 1, "unit": "hours" }` — positive integer `amount >= 1` and `unit` in `"seconds" | "minutes" | "hours"`, bounded by maximum converted duration of `315,360,000` seconds (10 years); advances from `frozenAt` if frozen or current time if realtime, and saves the resulting frozen timestamp
 
-**Request (`freeze`)**
+**Request (`freeze` — Derived from code, not captured.)**
 ```json
 {
   "action": "freeze",
@@ -1786,7 +1800,7 @@ Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentic
 }
 ```
 
-**Success (`200 OK`, normalized UTC)**
+**Success (`200 OK`, normalized UTC — Derived from code, not captured.)**
 ```json
 {
   "enabled": true,
@@ -1796,7 +1810,43 @@ Available **only** when `DEMO_MODE === "true"` (`404 NOT_FOUND` before authentic
 }
 ```
 
-**Error (`422 VALIDATION_ERROR`, timezone-free timestamp)**
+**Request (`advance` — Derived from code, not captured.)**
+```json
+{
+  "action": "advance",
+  "amount": 1,
+  "unit": "hours"
+}
+```
+
+**Success (`200 OK`, advanced frozen UTC — Derived from code, not captured.)**
+```json
+{
+  "enabled": true,
+  "mode": "frozen",
+  "frozenAt": "2026-01-15T13:00:00.000Z",
+  "now": "2026-01-15T13:00:00.000Z"
+}
+```
+
+**Request (`realtime` — Derived from code, not captured.)**
+```json
+{
+  "action": "realtime"
+}
+```
+
+**Success (`200 OK`, realtime mode — Derived from code, not captured.)**
+```json
+{
+  "enabled": true,
+  "mode": "realtime",
+  "frozenAt": null,
+  "now": "2026-12-14T00:00:00.000Z"
+}
+```
+
+**Error (`422 VALIDATION_ERROR`, timezone-free timestamp — Derived from code, not captured.)**
 ```json
 {
   "error": {

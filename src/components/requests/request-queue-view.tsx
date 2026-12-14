@@ -18,6 +18,7 @@ import { apiFetch, getSafeUserErrorMessage } from "@/lib/api-client";
 import { canAccessRequests, canCreateRequest } from "@/lib/auth-routing";
 import {
   buildRequestQueueQueryParams,
+  formatRequestDisplayTitle,
   formatUtcTimestamp,
   REQUEST_PRIORITY_OPTIONS,
   REQUEST_STATUS_LABELS,
@@ -503,7 +504,7 @@ export function RequestQueueView({ mode }: RequestQueueViewProps) {
                           {item.reference}
                         </Link>
                         <p className="mt-0.5 max-w-xs truncate text-xs font-normal text-slate-600">
-                          {item.title}
+                          {formatRequestDisplayTitle(item.title)}
                         </p>
                       </td>
                       <td className="px-3 py-3 text-slate-800">
