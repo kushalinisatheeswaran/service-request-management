@@ -250,7 +250,7 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
                 if (target) void freezeAt(target);
               }}
             >
-              Due − 1 s
+              Before Deadline
             </Button>
             <Button
               type="button"
@@ -272,7 +272,7 @@ export function RequestDetailClient({ requestId }: RequestDetailClientProps) {
                 if (target) void freezeAt(target);
               }}
             >
-              Due + 1 s
+              After Deadline
             </Button>
           </div>
         ) : null}

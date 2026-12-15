@@ -73,7 +73,7 @@ export function DemoClockBar() {
               });
             }}
           >
-            +1 s
+            +1 second
           </Button>
           <Button
             type="button"
@@ -86,7 +86,7 @@ export function DemoClockBar() {
               });
             }}
           >
-            +1 h
+            +1 hour
           </Button>
 
           <form
